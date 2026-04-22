@@ -25,19 +25,25 @@ function Tagihan() {
     const [detailLoading, setDetailLoading] = useState(false);
     const [tagihanSettings, setTagihanSettings] = useState({});
     const [expandSyahriyah, setExpandSyahriyah] = useState(false);
+    const [lembagas, setLembagas] = useState([]);
 
-    // Load tagihan settings from API
+    // Load tagihan settings and lembagas
     useEffect(() => {
-        const loadSettings = async () => {
+        const loadInitialData = async () => {
             try {
-                const res = await authFetch(`${API_BASE}/settings/tagihan`);
-                const json = await res.json();
-                if (json.success && json.data) {
-                    setTagihanSettings(json.data);
-                }
-            } catch (e) { console.error('Failed to load tagihan settings:', e); }
+                const [settingsRes, lembagasRes] = await Promise.all([
+                    authFetch(`${API_BASE}/settings/tagihan`),
+                    authFetch(`${API_BASE}/settings/lembaga`)
+                ]);
+                const [settingsJson, lembagasJson] = await Promise.all([
+                    settingsRes.json(),
+                    lembagasRes.json()
+                ]);
+                if (settingsJson.success) setTagihanSettings(settingsJson.data);
+                if (lembagasJson.success) setLembagas(lembagasJson.data);
+            } catch (e) { console.error('Failed to load initial data:', e); }
         };
-        loadSettings();
+        loadInitialData();
     }, []);
 
     // Pagination state
@@ -207,8 +213,7 @@ function Tagihan() {
                         <select value={filterLembaga} onChange={e => setFilterLembaga(e.target.value)}
                             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                             <option value="">Semua</option>
-                            <option value="MA ALHIKAM">MA ALHIKAM</option>
-                            <option value="ITS">ITS</option>
+                            {lembagas.map(l => <option key={l.id} value={l.id}>{l.nama}</option>)}
                         </select>
                     </div>
                     <div className="w-36">
@@ -262,7 +267,7 @@ function Tagihan() {
                                     <tr key={s.id} className="hover:bg-gray-50">
                                         <td className="px-4 py-3">{(currentPage - 1) * itemsPerPage + idx + 1}</td>
                                         <td className="px-4 py-3 font-medium">{s.nama}</td>
-                                        <td className="px-4 py-3">{s.lembaga}</td>
+                                        <td className="px-4 py-3">{s.lembaga?.nama || '-'}</td>
                                         <td className="px-4 py-3">{s.kelas}</td>
                                         <td className={`px-4 py-3 text-right font-semibold ${lunas ? 'text-green-600' : 'text-red-600'}`}>
                                             {lunas ? 'LUNAS' : formatIDR(total)}
@@ -317,7 +322,7 @@ function Tagihan() {
                         <div className="p-5 border-b flex justify-between items-center">
                             <div>
                                 <h3 className="font-semibold text-gray-800 text-lg">{detailData.santri.nama}</h3>
-                                <p className="text-xs text-gray-500">{detailData.santri.lembaga} · Kelas {detailData.santri.kelas}</p>
+                                <p className="text-xs text-gray-500">{detailData.santri.lembaga?.nama || '-'} · Kelas {detailData.santri.kelas}</p>
                             </div>
                             <button onClick={() => setShowDetail(false)} className="text-gray-400 hover:text-gray-600"><i className="fas fa-times fa-lg"></i></button>
                         </div>

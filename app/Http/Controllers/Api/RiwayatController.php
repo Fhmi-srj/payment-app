@@ -12,7 +12,7 @@ class RiwayatController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Transaksi::with(['santri', 'items', 'user']);
+        $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
 
         if ($request->filled('search')) {
             $query->whereHas('santri', function ($q) use ($request) {
@@ -22,7 +22,7 @@ class RiwayatController extends Controller
 
         if ($request->filled('lembaga')) {
             $query->whereHas('santri', function ($q) use ($request) {
-                $q->where('lembaga', $request->lembaga);
+                $q->where('lembaga_id', $request->lembaga);
             });
         }
 
@@ -46,7 +46,7 @@ class RiwayatController extends Controller
 
     public function show(Transaksi $transaksi)
     {
-        $transaksi->load(['santri', 'items', 'user']);
+        $transaksi->load(['santri.lembaga', 'items', 'user']);
 
         return response()->json([
             'success' => true,
@@ -56,11 +56,11 @@ class RiwayatController extends Controller
 
     public function export(Request $request)
     {
-        $query = Transaksi::with(['santri', 'items']);
+        $query = Transaksi::with(['santri.lembaga', 'items']);
 
         if ($request->filled('lembaga')) {
             $query->whereHas('santri', function ($q) use ($request) {
-                $q->where('lembaga', $request->lembaga);
+                $q->where('lembaga_id', $request->lembaga);
             });
         }
 
@@ -92,7 +92,7 @@ class RiwayatController extends Controller
             $sheet->setCellValue([1, $row], $idx + 1);
             $sheet->setCellValue([2, $row], $transaksi->tanggal->format('d/m/Y H:i'));
             $sheet->setCellValue([3, $row], $transaksi->santri->nama ?? '-');
-            $sheet->setCellValue([4, $row], $transaksi->santri->lembaga ?? '-');
+            $sheet->setCellValue([4, $row], $transaksi->santri->lembaga->nama ?? '-');
             $sheet->setCellValue([5, $row], $itemNames);
             $sheet->setCellValue([6, $row], $transaksi->total);
             $sheet->setCellValue([7, $row], $transaksi->metode);

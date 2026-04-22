@@ -8,7 +8,7 @@ class Santri extends Model
 {
     protected $fillable = [
         'tahun_ajaran_id',
-        'lembaga', 'nama', 'kelas', 'alamat',
+        'lembaga_id', 'nama', 'kelas', 'alamat',
         'daftar_ulang', 'syahriyah', 'haflah', 'seragam',
         'study_tour', 'sekolah', 'kartu_santri',
         'nis', 'ttl', 'jenis_kelamin', 'agama',
@@ -16,6 +16,11 @@ class Santri extends Model
         'kerja_ayah', 'kerja_ibu',
         'yayasan', 'status',
     ];
+
+    public function lembaga()
+    {
+        return $this->belongsTo(Lembaga::class);
+    }
 
     protected $casts = [
         'daftar_ulang' => 'integer',

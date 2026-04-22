@@ -13,11 +13,11 @@ class LaporanController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Transaksi::with(['santri', 'items', 'user']);
+        $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
 
         // Filter lembaga
         if ($request->filled('lembaga')) {
-            $query->whereHas('santri', fn($q) => $q->where('lembaga', $request->lembaga));
+            $query->whereHas('santri', fn($q) => $q->where('lembaga_id', $request->lembaga));
         }
 
         // Filter kelas
@@ -63,7 +63,7 @@ class LaporanController extends Controller
                 'id' => $t->id,
                 'tanggal' => $t->tanggal,
                 'santri' => $t->santri->nama ?? '-',
-                'lembaga' => $t->santri->lembaga ?? '-',
+                'lembaga' => $t->santri->lembaga->nama ?? '-',
                 'kelas' => $t->santri->kelas ?? '-',
                 'items' => $t->items->map(fn($i) => ['nama' => $i->nama, 'nominal' => $i->nominal]),
                 'total' => $t->total,
@@ -99,10 +99,10 @@ class LaporanController extends Controller
 
     public function export(Request $request)
     {
-        $query = Transaksi::with(['santri', 'items', 'user']);
+        $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
 
         if ($request->filled('lembaga')) {
-            $query->whereHas('santri', fn($q) => $q->where('lembaga', $request->lembaga));
+            $query->whereHas('santri', fn($q) => $q->where('lembaga_id', $request->lembaga));
         }
         if ($request->filled('dari_tanggal')) {
             $query->whereDate('tanggal', '>=', $request->dari_tanggal);
@@ -134,7 +134,7 @@ class LaporanController extends Controller
                 $sheet->setCellValue([1, $row], $no);
                 $sheet->setCellValue([2, $row], $t->tanggal->format('d/m/Y H:i'));
                 $sheet->setCellValue([3, $row], $t->santri->nama ?? '-');
-                $sheet->setCellValue([4, $row], $t->santri->lembaga ?? '-');
+                $sheet->setCellValue([4, $row], $t->santri->lembaga->nama ?? '-');
                 $sheet->setCellValue([5, $row], $t->santri->kelas ?? '-');
                 $sheet->setCellValue([6, $row], $item->nama);
                 $sheet->setCellValue([7, $row], $item->nominal);

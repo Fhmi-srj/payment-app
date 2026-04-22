@@ -14,6 +14,18 @@ function Laporan() {
     const [filterSampai, setFilterSampai] = useState('');
     const [filterPeriode, setFilterPeriode] = useState('harian');
     const [expandedPeriode, setExpandedPeriode] = useState(new Set());
+    const [lembagas, setLembagas] = useState([]);
+
+    useEffect(() => {
+        const loadLembagas = async () => {
+            try {
+                const res = await authFetch(`${API_BASE}/settings/lembaga`);
+                const json = await res.json();
+                if (json.success) setLembagas(json.data);
+            } catch (e) { console.error('Failed to load lembagas:', e); }
+        };
+        loadLembagas();
+    }, []);
 
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
@@ -92,8 +104,7 @@ function Laporan() {
                         <select value={filterLembaga} onChange={e => setFilterLembaga(e.target.value)}
                             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                             <option value="">Semua</option>
-                            <option value="MA ALHIKAM">MA ALHIKAM</option>
-                            <option value="ITS">ITS</option>
+                            {lembagas.map(l => <option key={l.id} value={l.id}>{l.nama}</option>)}
                         </select>
                     </div>
                     <div className="w-40">
@@ -203,7 +214,7 @@ function Laporan() {
                                                                 <td className="px-4 py-2 text-xs text-gray-500">{new Date(t.tanggal).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                                                                 <td className="px-4 py-2 text-xs">
                                                                     <span className="font-medium text-gray-700">{t.santri}</span>
-                                                                    <span className="text-gray-400 ml-1">({t.lembaga})</span>
+                                                                    <span className="text-gray-400 ml-1">({t.lembaga || '-'})</span>
                                                                     <div className="text-[10px] text-gray-400 mt-0.5">{t.items.map(i => i.nama).join(', ')}</div>
                                                                 </td>
                                                                 <td className="px-4 py-2 text-xs text-right font-medium text-green-600">{formatIDR(t.total)}</td>

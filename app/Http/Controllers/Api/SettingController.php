@@ -220,4 +220,71 @@ class SettingController extends Controller
             'data' => TagihanSetting::getAllAsMap(),
         ]);
     }
+
+    /**
+     * Get all lembagas
+     */
+    public function lembagaIndex()
+    {
+        return response()->json([
+            'success' => true,
+            'data' => \App\Models\Lembaga::orderBy('nama')->get(),
+        ]);
+    }
+
+    /**
+     * Add new lembaga
+     */
+    public function lembagaStore(Request $request)
+    {
+        $request->validate([
+            'nama' => 'required|string|max:255|unique:lembagas,nama',
+        ]);
+
+        $lembaga = \App\Models\Lembaga::create($request->all());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Lembaga berhasil ditambahkan',
+            'data' => $lembaga,
+        ]);
+    }
+
+    /**
+     * Delete lembaga
+     */
+    public function lembagaDestroy(\App\Models\Lembaga $lembaga)
+    {
+        if ($lembaga->santris()->count() > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak dapat menghapus lembaga yang masih memiliki data santri.',
+            ], 422);
+        }
+
+        $lembaga->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Lembaga berhasil dihapus',
+        ]);
+    }
+
+    /**
+     * Update lembaga
+     */
+    public function lembagaUpdate(Request $request, \App\Models\Lembaga $lembaga)
+    {
+        $request->validate([
+            'nama' => 'required|string|max:255|unique:lembagas,nama,' . $lembaga->id,
+        ]);
+
+        $lembaga->update($request->all());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Lembaga berhasil diperbarui',
+            'data' => $lembaga,
+        ]);
+    }
 }

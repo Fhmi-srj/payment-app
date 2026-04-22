@@ -61,11 +61,12 @@ class DashboardController extends Controller
 
         // Pemasukan per lembaga
         $pemasukanPerLembaga = Transaksi::join('santris', 'transaksis.santri_id', '=', 'santris.id')
+            ->join('lembagas', 'lembagas.id', '=', 'santris.lembaga_id')
             ->where('transaksis.metode', '!=', 'Pemutihan')
             ->whereMonth('transaksis.tanggal', $now->month)
             ->whereYear('transaksis.tanggal', $now->year)
-            ->select('santris.lembaga', DB::raw('SUM(transaksis.total) as total'))
-            ->groupBy('santris.lembaga')
+            ->select('lembagas.nama as lembaga', DB::raw('SUM(transaksis.total) as total'))
+            ->groupBy('lembagas.nama')
             ->get()
             ->map(fn($row) => ['lembaga' => $row->lembaga, 'total' => (int) $row->total]);
 
@@ -95,7 +96,7 @@ class DashboardController extends Controller
 
         // 5 transaksi terbaru
         $transaksiTerbaru = Transaksi::where('metode', '!=', 'Pemutihan')
-            ->with(['santri:id,nama,lembaga', 'items:id,transaksi_id,nama,nominal'])
+            ->with(['santri:id,nama,lembaga_id', 'santri.lembaga', 'items:id,transaksi_id,nama,nominal'])
             ->orderBy('tanggal', 'desc')
             ->limit(5)
             ->get()
@@ -104,7 +105,7 @@ class DashboardController extends Controller
                     'id' => $t->id,
                     'tanggal' => $t->tanggal,
                     'santri_nama' => $t->santri->nama ?? '-',
-                    'lembaga' => $t->santri->lembaga ?? '-',
+                    'lembaga' => $t->santri->lembaga->nama ?? '-',
                     'total' => $t->total,
                     'metode' => $t->metode,
                     'items' => $t->items->pluck('nama')->join(', '),
@@ -112,8 +113,9 @@ class DashboardController extends Controller
             });
 
         // 5 santri dengan tunggakan tertinggi
-        $santriNunggakList = Santri::where('status', 'AKTIF')
-            ->select('id', 'nama', 'lembaga', 'kelas',
+        $santriNunggakList = Santri::with('lembaga')
+            ->where('status', 'AKTIF')
+            ->select('id', 'nama', 'lembaga_id', 'kelas',
                 DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + sekolah + kartu_santri) as total_tunggakan'))
             ->having('total_tunggakan', '>', 0)
             ->orderByDesc('total_tunggakan')

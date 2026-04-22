@@ -18,7 +18,7 @@ class TagihanController extends Controller
 
         // Filter lembaga
         if ($request->filled('lembaga')) {
-            $query->where('lembaga', $request->lembaga);
+            $query->where('lembaga_id', $request->lembaga);
         }
 
         // Filter kelas
@@ -200,7 +200,7 @@ class TagihanController extends Controller
         $query = Santri::where('status', 'AKTIF');
 
         if ($request->filled('lembaga')) {
-            $query->where('lembaga', $request->lembaga);
+            $query->where('lembaga_id', $request->lembaga);
         }
         if ($request->filled('kelas')) {
             $query->where('kelas', $request->kelas);
@@ -223,7 +223,7 @@ class TagihanController extends Controller
             $query->where('nama', 'like', '%' . $request->search . '%');
         }
 
-        $santris = $query->orderBy('nama')->get();
+        $santris = $query->with('lembaga')->orderBy('nama')->get();
 
         // Get paid months from transaksi_items for these santris
         $santriIds = $santris->pluck('id');
@@ -260,7 +260,7 @@ class TagihanController extends Controller
             return [
                 'id' => $s->id,
                 'nama' => $s->nama,
-                'lembaga' => $s->lembaga,
+                'lembaga' => $s->lembaga ? $s->lembaga->nama : '-',
                 'kelas' => $s->kelas,
                 'months' => $months,
                 'syahriyah_sisa' => $s->syahriyah,

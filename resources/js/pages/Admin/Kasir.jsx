@@ -204,7 +204,7 @@ function Kasir() {
                     telepon: profil.telepon || '',
                     santriNama: selectedSantri.nama,
                     santriKelas: selectedSantri.kelas || '-',
-                    santriLembaga: selectedSantri.lembaga || '-',
+                    santriLembaga: selectedSantri.lembaga?.nama || '-',
                     items: summaryItems.map(i => ({ label: i.label, nominal: i.nominal })),
                     total,
                     metode,
@@ -223,7 +223,7 @@ function Kasir() {
                         title: '<i class="fas fa-check-circle text-green-500"></i> Transaksi Berhasil!',
                         html: `<div class="text-left p-4 bg-gray-50 rounded-lg mt-3">
                             <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Santri:</span><span class="font-semibold">${selectedSantri.nama}</span></div>
-                            <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Lembaga:</span><span class="font-semibold">${selectedSantri.lembaga}</span></div>
+                            <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Lembaga:</span><span class="font-semibold">${selectedSantri.lembaga?.nama || '-'}</span></div>
                             <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Metode:</span><span class="font-semibold">${metode}</span></div>
                             <div class="flex justify-between py-2 text-lg"><span class="text-gray-600 font-semibold">Total:</span><span class="font-bold text-green-600">${formatIDR(total)}</span></div>
                         </div><p class="text-sm text-gray-500 mt-3"><i class="fas fa-sync-alt mr-1"></i> Data Induk & Riwayat telah diperbarui.</p>`,
@@ -326,7 +326,7 @@ function Kasir() {
                                     ) : suggestions.map(s => (
                                         <div key={s.id} className="suggestion-item p-2 px-3 cursor-pointer border-b border-gray-100 hover:bg-[#dcfce7] last:border-b-0" onClick={() => selectSantri(s)}>
                                             <div className="font-medium text-gray-800">{s.nama}</div>
-                                            <div className="text-xs text-gray-500">{s.lembaga || '-'} - Kelas {s.kelas || '-'}</div>
+                                            <div className="text-xs text-gray-500">{s.lembaga?.nama || '-'} - Kelas {s.kelas || '-'}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -343,7 +343,7 @@ function Kasir() {
                     </div>
                     <div className="w-32">
                         <label className="block mb-1 text-sm font-medium text-gray-700">Lembaga</label>
-                        <input type="text" value={selectedSantri?.lembaga || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50" />
+                        <input type="text" value={selectedSantri?.lembaga?.nama || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50" />
                     </div>
                 </div>
             </div>

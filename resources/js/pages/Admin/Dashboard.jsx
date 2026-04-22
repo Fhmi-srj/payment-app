@@ -181,7 +181,7 @@ function Dashboard() {
                             <div key={t.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
                                 <div className="min-w-0">
                                     <div className="text-xs font-medium text-gray-800 truncate">{t.santri_nama}</div>
-                                    <div className="text-[10px] text-gray-400 truncate">{t.items}</div>
+                                    <div className="text-[10px] text-gray-400 truncate">{t.lembaga} · {t.items}</div>
                                 </div>
                                 <div className="text-right ml-2 shrink-0">
                                     <div className="text-xs font-semibold text-green-600">{formatIDR(t.total)}</div>
@@ -218,7 +218,7 @@ function Dashboard() {
                                     <tr key={s.id} className="hover:bg-red-50/50">
                                         <td className="px-3 py-2">{idx + 1}</td>
                                         <td className="px-3 py-2 font-medium">{s.nama}</td>
-                                        <td className="px-3 py-2">{s.lembaga}</td>
+                                        <td className="px-3 py-2">{s.lembaga?.nama || '-'}</td>
                                         <td className="px-3 py-2">{s.kelas}</td>
                                         <td className="px-3 py-2 text-right font-semibold text-red-600">{formatIDR(s.total_tunggakan)}</td>
                                     </tr>

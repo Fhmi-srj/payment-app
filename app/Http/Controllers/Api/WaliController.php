@@ -19,13 +19,23 @@ class WaliController extends Controller
             return response()->json(['success' => true, 'data' => []]);
         }
 
-        $santris = Santri::where('status', 'AKTIF')
+        $santris = Santri::with('lembaga')
+            ->where('status', 'AKTIF')
             ->where('nama', 'like', '%' . $q . '%')
-            ->select('id', 'nama', 'lembaga', 'kelas',
+            ->select('id', 'nama', 'lembaga_id', 'kelas',
                 DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + sekolah + kartu_santri) as total_tagihan'))
             ->orderBy('nama')
             ->limit(10)
-            ->get();
+            ->get()
+            ->map(function($s) {
+                return [
+                    'id' => $s->id,
+                    'nama' => $s->nama,
+                    'lembaga' => $s->lembaga ? $s->lembaga->nama : '-',
+                    'kelas' => $s->kelas,
+                    'total_tagihan' => $s->total_tagihan,
+                ];
+            });
 
         return response()->json(['success' => true, 'data' => $santris]);
     }
@@ -39,13 +49,23 @@ class WaliController extends Controller
             'nama' => 'required|string|min:3',
         ]);
 
-        $santris = Santri::where('status', 'AKTIF')
+        $santris = Santri::with('lembaga')
+            ->where('status', 'AKTIF')
             ->where('nama', 'like', '%' . $request->nama . '%')
-            ->select('id', 'nama', 'lembaga', 'kelas',
+            ->select('id', 'nama', 'lembaga_id', 'kelas',
                 DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + sekolah + kartu_santri) as total_tagihan'))
             ->orderBy('nama')
             ->limit(10)
-            ->get();
+            ->get()
+            ->map(function($s) {
+                return [
+                    'id' => $s->id,
+                    'nama' => $s->nama,
+                    'lembaga' => $s->lembaga ? $s->lembaga->nama : '-',
+                    'kelas' => $s->kelas,
+                    'total_tagihan' => $s->total_tagihan,
+                ];
+            });
 
         return response()->json([
             'success' => true,
@@ -97,10 +117,13 @@ class WaliController extends Controller
                 ];
             });
 
+        $santriData = $santri->only('id', 'nama', 'kelas');
+        $santriData['lembaga'] = $santri->lembaga ? $santri->lembaga->nama : '-';
+
         return response()->json([
             'success' => true,
             'data' => [
-                'santri' => $santri->only('id', 'nama', 'lembaga', 'kelas'),
+                'santri' => $santriData,
                 'breakdown' => $breakdown,
                 'total_tagihan' => $totalTagihan,
                 'riwayat' => $riwayat,

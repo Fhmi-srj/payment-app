@@ -246,7 +246,7 @@ function CetakDokumen() {
                                         <tr key={s.id} className="hover:bg-gray-50">
                                             <td className="px-4 py-3">{(currentPage - 1) * itemsPerPage + idx + 1}</td>
                                             <td className="px-4 py-3 font-medium">{s.nama}</td>
-                                            <td className="px-4 py-3">{s.lembaga}</td>
+                                            <td className="px-4 py-3">{s.lembaga?.nama || '-'}</td>
                                             <td className="px-4 py-3">{s.kelas}</td>
                                             <td className="px-4 py-3 text-center">
                                                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${lunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
@@ -472,7 +472,7 @@ function SuratLunasPreview({ data }) {
                 <table style={{ border: 'none' }}>
                     <tbody>
                         <tr><td style={{ border: 'none', padding: '4px 10px 4px 0', fontWeight: '600' }}>Nama</td><td style={{ border: 'none', padding: '4px' }}>: {data.santri.nama}</td></tr>
-                        <tr><td style={{ border: 'none', padding: '4px 10px 4px 0', fontWeight: '600' }}>Lembaga</td><td style={{ border: 'none', padding: '4px' }}>: {data.santri.lembaga}</td></tr>
+                        <tr><td style={{ border: 'none', padding: '4px 10px 4px 0', fontWeight: '600' }}>Lembaga</td><td style={{ border: 'none', padding: '4px' }}>: {data.santri.lembaga?.nama || '-'}</td></tr>
                         <tr><td style={{ border: 'none', padding: '4px 10px 4px 0', fontWeight: '600' }}>Kelas</td><td style={{ border: 'none', padding: '4px' }}>: {data.santri.kelas}</td></tr>
                         <tr><td style={{ border: 'none', padding: '4px 10px 4px 0', fontWeight: '600' }}>Total Dibayar</td><td style={{ border: 'none', padding: '4px' }}>: {formatIDR(data.total_dibayar)}</td></tr>
                     </tbody>
@@ -502,7 +502,7 @@ function KartuPreview({ data }) {
             </div>
             <div style={{ background: '#f0fdf4', borderRadius: '8px', padding: '15px', margin: '15px 0', fontSize: '12px' }}>
                 <div><strong>Nama:</strong> {data.santri.nama}</div>
-                <div><strong>Lembaga:</strong> {data.santri.lembaga} · Kelas: {data.santri.kelas}</div>
+                <div><strong>Lembaga:</strong> {data.santri.lembaga?.nama || '-'} · Kelas: {data.santri.kelas}</div>
             </div>
             <h3 style={{ fontSize: '14px', color: '#166534', marginTop: '20px' }}>Status Tagihan</h3>
             <div style={{ overflowX: 'auto' }}>

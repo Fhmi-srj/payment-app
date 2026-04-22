@@ -13,7 +13,7 @@ const defaultTagihan = [
     { key: 'kartu_santri', label: 'Kartu Santri', icon: 'fas fa-id-card' },
 ];
 
-const lembagaOptions = ['MA ALHIKAM', 'ITS'];
+
 
 function Pengaturan() {
     const [activeTab, setActiveTab] = useState('tahun-ajaran');
@@ -461,25 +461,140 @@ function JenisTagihan() {
 }
 
 function DaftarLembaga() {
+    const [lembagas, setLembagas] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [namaBaru, setNamaBaru] = useState('');
+    const [adding, setAdding] = useState(false);
+
+    const fetchLembagas = async () => {
+        try {
+            const res = await authFetch(`${API_BASE}/settings/lembaga`);
+            const json = await res.json();
+            if (json.success) setLembagas(json.data);
+        } catch (e) { console.error(e); }
+        finally { setLoading(false); }
+    };
+
+    useEffect(() => { fetchLembagas(); }, []);
+
+    const handleAdd = async () => {
+        if (!namaBaru.trim()) return;
+        setAdding(true);
+        try {
+            const res = await authFetch(`${API_BASE}/settings/lembaga`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nama: namaBaru.trim() }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                Swal.fire({ icon: 'success', title: 'Berhasil!', text: json.message, timer: 1500, showConfirmButton: false });
+                setNamaBaru('');
+                fetchLembagas();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: json.message });
+            }
+        } catch (e) { Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal menambahkan' }); }
+        finally { setAdding(false); }
+    };
+
+    const handleEdit = async (lembaga) => {
+        const { value: nama } = await Swal.fire({
+            title: 'Edit Nama Lembaga',
+            input: 'text',
+            inputLabel: 'Nama Baru',
+            inputValue: lembaga.nama,
+            showCancelButton: true,
+            inputValidator: (value) => {
+                if (!value) return 'Nama tidak boleh kosong!';
+            },
+            confirmButtonColor: '#16a34a',
+            confirmButtonText: 'Simpan',
+        });
+
+        if (nama && nama !== lembaga.nama) {
+            try {
+                const res = await authFetch(`${API_BASE}/settings/lembaga/${lembaga.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nama: nama.trim() }),
+                });
+                const json = await res.json();
+                if (json.success) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: json.message, timer: 1500, showConfirmButton: false });
+                    fetchLembagas();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: json.message });
+                }
+            } catch (e) { Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal memperbarui' }); }
+        }
+    };
+
+    const handleDelete = async (id) => {
+        const { isConfirmed } = await Swal.fire({
+            title: 'Hapus Lembaga?',
+            text: 'Tindakan ini tidak dapat dibatalkan dan gagal jika ada santri terkait.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'Ya, Hapus',
+        });
+        if (!isConfirmed) return;
+
+        try {
+            const res = await authFetch(`${API_BASE}/settings/lembaga/${id}`, { method: 'DELETE' });
+            const json = await res.json();
+            if (json.success) {
+                Swal.fire({ icon: 'success', title: 'Dihapus!', text: json.message, timer: 1500, showConfirmButton: false });
+                fetchLembagas();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: json.message });
+            }
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal menghapus' });
+        }
+    };
+
     return (
         <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-sm font-semibold text-gray-800 mb-4"><i className="fas fa-building mr-2 text-green-600"></i>Lembaga Terdaftar</h2>
-            <p className="text-xs text-gray-500 mb-4">Daftar lembaga yang tersedia di sistem.</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {lembagaOptions.map(lembaga => (
-                    <div key={lembaga} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200 hover:border-green-300 transition-colors">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                                <i className="fas fa-building text-blue-600"></i>
-                            </div>
-                            <div className="text-sm font-medium text-gray-700">{lembaga}</div>
-                        </div>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-100 text-green-700">
-                            <i className="fas fa-check-circle mr-1 text-[8px]"></i>Aktif
-                        </span>
-                    </div>
-                ))}
+            <p className="text-xs text-gray-500 mb-4">Kelola daftar lembaga yang tersedia di sistem.</p>
+
+            {/* Form Tambah */}
+            <div className="flex gap-2 mb-6">
+                <input type="text" value={namaBaru} onChange={e => setNamaBaru(e.target.value)}
+                    placeholder="Nama Lembaga (Contoh: SMP)" className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                <button onClick={handleAdd} disabled={adding || !namaBaru.trim()} className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50">
+                    <i className="fas fa-plus mr-1"></i>Tambah
+                </button>
             </div>
+
+            {loading ? (
+                <div className="text-center py-8 text-gray-400 text-sm"><i className="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {lembagas.length === 0 ? (
+                        <p className="col-span-2 text-center text-gray-400 py-8">Belum ada lembaga terdaftar.</p>
+                    ) : lembagas.map(lembaga => (
+                        <div key={lembaga.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200 hover:border-green-300 transition-colors">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i className="fas fa-building text-blue-600"></i>
+                                </div>
+                                <div className="text-sm font-medium text-gray-700">{lembaga.nama}</div>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={() => handleEdit(lembaga)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors" title="Edit">
+                                    <i className="fas fa-edit text-xs"></i>
+                                </button>
+                                <button onClick={() => handleDelete(lembaga.id)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors" title="Hapus">
+                                    <i className="fas fa-trash-alt text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

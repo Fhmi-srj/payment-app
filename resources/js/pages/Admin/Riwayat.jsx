@@ -18,6 +18,18 @@ function Riwayat() {
     const [filterLembaga, setFilterLembaga] = useState('');
     const [filterDari, setFilterDari] = useState('');
     const [filterSampai, setFilterSampai] = useState('');
+    const [lembagas, setLembagas] = useState([]);
+
+    useEffect(() => {
+        const loadLembagas = async () => {
+            try {
+                const res = await authFetch(`${API_BASE}/settings/lembaga`);
+                const json = await res.json();
+                if (json.success) setLembagas(json.data);
+            } catch (e) { console.error('Failed to load lembagas:', e); }
+        };
+        loadLembagas();
+    }, []);
 
     // Receipt preview
     const [showReceipt, setShowReceipt] = useState(false);
@@ -148,8 +160,7 @@ function Riwayat() {
                         <select value={filterLembaga} onChange={e => setFilterLembaga(e.target.value)}
                             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                             <option value="">Semua</option>
-                            <option value="MA ALHIKAM">MA ALHIKAM</option>
-                            <option value="ITS">ITS</option>
+                            {lembagas.map(l => <option key={l.id} value={l.id}>{l.nama}</option>)}
                         </select>
                     </div>
                     <div className="w-36">
@@ -207,7 +218,7 @@ function Riwayat() {
                                     <td className="px-4 py-3">{(currentPage - 1) * itemsPerPage + idx + 1}</td>
                                     <td className="px-4 py-3 whitespace-nowrap">{formatDate(t.tanggal)}</td>
                                     <td className="px-4 py-3 font-medium">{t.santri?.nama || '-'}</td>
-                                    <td className="px-4 py-3">{t.santri?.lembaga || '-'}</td>
+                                    <td className="px-4 py-3">{t.santri?.lembaga?.nama || '-'}</td>
                                     <td className="px-4 py-3 text-xs">{(t.items || []).map(i => i.nama).join(', ')}</td>
                                     <td className="px-4 py-3 text-right font-semibold text-green-600">{formatIDR(t.total)}</td>
                                     <td className="px-4 py-3 text-center">{t.metode || '-'}</td>

@@ -14,14 +14,14 @@ class SantriController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Santri::query();
+        $query = Santri::with('lembaga');
 
         if ($request->filled('search')) {
             $query->where('nama', 'like', '%' . $request->search . '%');
         }
 
         if ($request->filled('lembaga')) {
-            $query->where('lembaga', $request->lembaga);
+            $query->where('lembaga_id', $request->lembaga);
         }
 
         if ($request->filled('yayasan')) {
@@ -97,7 +97,7 @@ class SantriController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'lembaga' => 'required|in:MTS,MA',
+            'lembaga_id' => 'required|exists:lembagas,id',
             'nama' => 'required|string|max:255',
             'kelas' => 'nullable|string|max:50',
             'alamat' => 'nullable|string|max:255',
@@ -144,7 +144,7 @@ class SantriController extends Controller
     public function update(Request $request, Santri $santri)
     {
         $request->validate([
-            'lembaga' => 'sometimes|in:MTS,MA',
+            'lembaga_id' => 'sometimes|exists:lembagas,id',
             'nama' => 'sometimes|string|max:255',
             'kelas' => 'nullable|string|max:50',
             'alamat' => 'nullable|string|max:255',
@@ -298,8 +298,11 @@ class SantriController extends Controller
             $row = $rows[$i];
             if (empty($row[1])) continue; // Skip empty nama
 
+            $lembagaName = $row[0] ?? 'MTS';
+            $lembaga = \App\Models\Lembaga::where('nama', $lembagaName)->first();
+            
             Santri::create([
-                'lembaga'      => $row[0] ?? 'MTS',
+                'lembaga_id'   => $lembaga ? $lembaga->id : null,
                 'nama'         => $row[1],
                 'kelas'        => $row[2] ?? null,
                 'alamat'       => $row[3] ?? null,
@@ -364,7 +367,7 @@ class SantriController extends Controller
             $query->orderBy('nama', 'asc');
         }
 
-        $santris = $query->get();
+        $santris = $query->with('lembaga')->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -378,7 +381,7 @@ class SantriController extends Controller
         // Data
         foreach ($santris as $idx => $santri) {
             $row = $idx + 2;
-            $sheet->setCellValue([1, $row], $santri->lembaga);
+            $sheet->setCellValue([1, $row], $santri->lembaga ? $santri->lembaga->nama : '-');
             $sheet->setCellValue([2, $row], $santri->nama);
             $sheet->setCellValue([3, $row], $santri->kelas);
             $sheet->setCellValue([4, $row], $santri->alamat);

@@ -21,6 +21,8 @@ function DataInduk() {
     const [filterYayasan, setFilterYayasan] = useState('');
     const [filterKelas, setFilterKelas] = useState('');
     const [filterJenisKelamin, setFilterJenisKelamin] = useState('');
+    const [lembagas, setLembagas] = useState([]);
+    
     
     const [showStatusFilter, setShowStatusFilter] = useState(false);
     const [showLembagaFilter, setShowLembagaFilter] = useState(false);
@@ -57,7 +59,16 @@ function DataInduk() {
         finally { setLoading(false); }
     }, [search, filterLembaga, filterYayasan, filterKelas, filterJenisKelamin, filterStatus, sortCol, sortDir, expandSyahriyahCols]);
 
+    const fetchLembagas = useCallback(async () => {
+        try {
+            const res = await authFetch(`${API_BASE}/settings/lembaga`);
+            const json = await res.json();
+            if (json.success) setLembagas(json.data);
+        } catch (e) { console.error(e); }
+    }, []);
+
     useEffect(() => { loadData(); }, [loadData]);
+    useEffect(() => { fetchLembagas(); }, [fetchLembagas]);
 
     // Reset page when filters change
     useEffect(() => { setCurrentPage(1); }, [search, filterLembaga, filterYayasan, filterKelas, filterJenisKelamin, filterStatus]);
@@ -91,7 +102,7 @@ function DataInduk() {
 
     const openModal = (mode, item = null) => {
         setModalMode(mode);
-        setEditItem(item || { lembaga: 'MTS', nama: '', kelas: '', alamat: '', daftar_ulang: 0, syahriyah: 0, haflah: 0, seragam: 0, study_tour: 0, kartu_santri: 0, nis: '', ttl: '', jenis_kelamin: '', agama: '', no_hp: '', tahun_masuk: '', ayah: '', ibu: '', kerja_ayah: '', kerja_ibu: '', yayasan: 'Simbangkulon', status: 'AKTIF' });
+        setEditItem(item || { lembaga_id: lembagas[0]?.id || '', nama: '', kelas: '', alamat: '', daftar_ulang: 0, syahriyah: 0, haflah: 0, seragam: 0, study_tour: 0, kartu_santri: 0, nis: '', ttl: '', jenis_kelamin: '', agama: '', no_hp: '', tahun_masuk: '', ayah: '', ibu: '', kerja_ayah: '', kerja_ibu: '', yayasan: 'Simbangkulon', status: 'AKTIF' });
         setModalOpen(true);
     };
 
@@ -232,11 +243,16 @@ function DataInduk() {
                                                 <i className="fas fa-filter filter-icon text-[#15803d] cursor-pointer ml-1" onClick={(e) => { e.stopPropagation(); setShowLembagaFilter(!showLembagaFilter); setShowStatusFilter(false); setShowYayasanFilter(false); setShowKelasFilter(false); setShowJkFilter(false); }}></i>
                                                 {showLembagaFilter && (
                                                     <div className="absolute bg-white min-w-[120px] shadow-lg p-2 z-50 rounded-md border border-[#d1d5db]" onClick={e => e.stopPropagation()}>
-                                                        {[{ label: 'Semua', value: '' }, { label: 'MTS', value: 'MTS' }, { label: 'MA', value: 'MA' }].map(opt => (
-                                                            <label key={opt.value} className="flex items-center gap-2 cursor-pointer mb-1">
-                                                                <input type="radio" name="filter-lembaga" value={opt.value} checked={filterLembaga === opt.value}
-                                                                    onChange={() => { setFilterLembaga(opt.value); setShowLembagaFilter(false); }} />
-                                                                <span>{opt.label}</span>
+                                                        <label className="flex items-center gap-2 cursor-pointer mb-1 border-b border-gray-100 pb-1">
+                                                            <input type="radio" name="filter-lembaga" value="" checked={filterLembaga === ''}
+                                                                onChange={() => { setFilterLembaga(''); setShowLembagaFilter(false); }} />
+                                                            <span>Semua</span>
+                                                        </label>
+                                                        {lembagas.map(opt => (
+                                                            <label key={opt.id} className="flex items-center gap-2 cursor-pointer mb-1">
+                                                                <input type="radio" name="filter-lembaga" value={opt.id} checked={filterLembaga == opt.id}
+                                                                    onChange={() => { setFilterLembaga(opt.id); setShowLembagaFilter(false); }} />
+                                                                <span>{opt.nama}</span>
                                                             </label>
                                                         ))}
                                                     </div>
@@ -380,7 +396,7 @@ function DataInduk() {
                                             )}
                                             <td className="px-3 py-3 align-middle select-none whitespace-nowrap" style={{ position: 'sticky', left: 72, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb', borderRight: '2px solid #e5e7eb' }}>{item.nama}</td>
                                             {!isMobile && <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.nis || '-'}</td>}
-                                            {!isMobile && <td className="px-3 py-3 align-middle select-none font-medium text-green-700 whitespace-nowrap">{item.lembaga}</td>}
+                                            {!isMobile && <td className="px-3 py-3 align-middle select-none font-medium text-green-700 whitespace-nowrap">{item.lembaga?.nama || '-'}</td>}
                                             {!isMobile && <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.yayasan || '-'}</td>}
                                             {!isMobile && <>
                                                 <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.kelas || '-'}</td>
@@ -422,7 +438,7 @@ function DataInduk() {
                                                 <td colSpan={5} className="p-3 border border-t-0 border-gray-300 text-[11px] text-gray-700">
                                                     <div className="grid grid-cols-2 gap-1">
                                                         <div><strong>NIS:</strong> {item.nis || '-'}</div>
-                                                        <div><strong>Lembaga:</strong> {item.lembaga}</div>
+                                                        <div><strong>Lembaga:</strong> {item.lembaga?.nama || '-'}</div>
                                                         <div><strong>Kelas:</strong> {item.kelas}</div>
                                                         {moneyFields.map(f => (
                                                             <div key={f}><strong>{moneyLabels[f]}:</strong> {formatRupiah(item[f])}</div>
@@ -483,11 +499,13 @@ function DataInduk() {
                     <h3 className="text-lg font-semibold text-[#1f2937] mb-4 select-none">{modalMode === 'add' ? 'Tambah Data Santri' : 'Ubah Data Santri'}</h3>
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
+                             <div>
                                 <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Lembaga</label>
-                                <select name="lembaga" defaultValue={editItem?.lembaga || 'MTS'} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400">
-                                    <option value="MTS">MTS</option>
-                                    <option value="MA">MA</option>
+                                <select name="lembaga_id" defaultValue={editItem?.lembaga_id || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400">
+                                    <option value="" disabled>Pilih Lembaga</option>
+                                    {lembagas.map(l => (
+                                        <option key={l.id} value={l.id}>{l.nama}</option>
+                                    ))}
                                 </select>
                             </div>
                             <div>

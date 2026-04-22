@@ -127,7 +127,7 @@ function PortalWali() {
                                                 </div>
                                                 <div>
                                                     <div className="text-sm font-medium text-gray-800">{s.nama}</div>
-                                                    <div className="text-[11px] text-gray-400">{s.lembaga} · Kelas {s.kelas}</div>
+                                                    <div className="text-[11px] text-gray-400">{s.lembaga?.nama || '-'} · Kelas {s.kelas}</div>
                                                 </div>
                                             </div>
                                             <div className={`text-xs font-bold ${lunas ? 'text-green-600' : 'text-red-600'}`}>
@@ -147,7 +147,7 @@ function PortalWali() {
                         <div className="p-4 bg-green-50 border-b flex items-center justify-between">
                             <div>
                                 <h3 className="font-semibold text-green-800">{selectedSantri.nama}</h3>
-                                <p className="text-xs text-green-600">{selectedSantri.lembaga} · Kelas {selectedSantri.kelas}</p>
+                                <p className="text-xs text-green-600">{selectedSantri.lembaga?.nama || '-'} · Kelas {selectedSantri.kelas}</p>
                             </div>
                             <button onClick={clearSelection} className="text-gray-400 hover:text-gray-600">
                                 <i className="fas fa-times"></i>

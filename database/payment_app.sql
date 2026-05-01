@@ -11,7 +11,7 @@
  Target Server Version : 80030 (8.0.30)
  File Encoding         : 65001
 
- Date: 22/04/2026 15:19:09
+ Date: 01/05/2026 13:15:27
 */
 
 SET NAMES utf8mb4;
@@ -92,7 +92,7 @@ CREATE TABLE `failed_jobs`  (
   `failed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `failed_jobs_uuid_unique`(`uuid` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of failed_jobs
@@ -134,7 +134,7 @@ CREATE TABLE `jobs`  (
   `created_at` int UNSIGNED NOT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `jobs_queue_index`(`queue` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of jobs
@@ -222,13 +222,15 @@ CREATE TABLE `personal_access_tokens`  (
   UNIQUE INDEX `personal_access_tokens_token_unique`(`token` ASC) USING BTREE,
   INDEX `personal_access_tokens_tokenable_type_tokenable_id_index`(`tokenable_type` ASC, `tokenable_id` ASC) USING BTREE,
   INDEX `personal_access_tokens_expires_at_index`(`expires_at` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 3 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 5 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of personal_access_tokens
 -- ----------------------------
 INSERT INTO `personal_access_tokens` VALUES (1, 'App\\Models\\User', 1, 'auth-token', '94ea2960626ba14bdfddf06179acdefeca75542c81b979be40df9ffebe66d474', '[\"*\"]', '2026-04-22 08:04:11', NULL, '2026-04-22 07:33:51', '2026-04-22 08:04:11');
-INSERT INTO `personal_access_tokens` VALUES (2, 'App\\Models\\User', 1, 'auth-token', '6960b937602f24340d28028a0008a41988405c5330546263c00104519644abe6', '[\"*\"]', '2026-04-22 08:04:21', NULL, '2026-04-22 08:04:18', '2026-04-22 08:04:21');
+INSERT INTO `personal_access_tokens` VALUES (2, 'App\\Models\\User', 1, 'auth-token', '6960b937602f24340d28028a0008a41988405c5330546263c00104519644abe6', '[\"*\"]', '2026-04-22 09:11:23', NULL, '2026-04-22 08:04:18', '2026-04-22 09:11:23');
+INSERT INTO `personal_access_tokens` VALUES (3, 'App\\Models\\User', 1, 'auth-token', 'b17d33619bbfa663ed26b06d9520c404e24812b6f3f252e035554ffad7396407', '[\"*\"]', '2026-04-22 08:41:54', NULL, '2026-04-22 08:19:36', '2026-04-22 08:41:54');
+INSERT INTO `personal_access_tokens` VALUES (4, 'App\\Models\\User', 1, 'auth-token', 'db23dae388e14c09a44f0508897263bd3026665d9897cb2ea055a49b23b441b7', '[\"*\"]', '2026-05-01 05:57:25', NULL, '2026-05-01 05:50:57', '2026-05-01 05:57:25');
 
 -- ----------------------------
 -- Table structure for santris
@@ -687,9 +689,13 @@ CREATE TABLE `sessions`  (
 -- ----------------------------
 -- Records of sessions
 -- ----------------------------
+INSERT INTO `sessions` VALUES ('4PuhIT11fJcjYtGVj7Tkd95WxY3nTiTKv2yCrYxV', NULL, '64.233.173.192', 'GoogleAssociationService', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiWHhBblZCUGFlM1hHYnJhVEtEYkFJcUFFRWRRZFNjNVVCR1FVV1VXUiI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NzY6Imh0dHBzOi8vc3ViZHVhYmxlLWNhcmluZ2x5LXZlcnRpZS5uZ3Jvay1mcmVlLmRldi8ud2VsbC1rbm93bi9hc3NldGxpbmtzLmpzb24iO3M6NToicm91dGUiO047fXM6NjoiX2ZsYXNoIjthOjI6e3M6Mzoib2xkIjthOjA6e31zOjM6Im5ldyI7YTowOnt9fX0=', 1776846200);
+INSERT INTO `sessions` VALUES ('56O0zP9iI0A0ffQa0ouk2VPvjn8TLnpGfyms2Zei', NULL, '64.233.173.203', 'GoogleAssociationService', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiS0paamI0NkdRWDc0RGxtWElVOE9sYlVIVVRhb29NTENvVWJzb2k4cCI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NzY6Imh0dHBzOi8vc3ViZHVhYmxlLWNhcmluZ2x5LXZlcnRpZS5uZ3Jvay1mcmVlLmRldi8ud2VsbC1rbm93bi9hc3NldGxpbmtzLmpzb24iO3M6NToicm91dGUiO047fXM6NjoiX2ZsYXNoIjthOjI6e3M6Mzoib2xkIjthOjA6e31zOjM6Im5ldyI7YTowOnt9fX0=', 1776846200);
 INSERT INTO `sessions` VALUES ('6WM35qGXo27s0AViihImrdVvNx5u0NKv5tPVYbmB', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiT1VsbWF5SUd6cWk5MkkxV1NxdUJKVVptYVdMZkhKUHNpSHNoRXpRViI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NzA6Imh0dHA6Ly9sb2NhbGhvc3Q6ODAwMS8ud2VsbC1rbm93bi9hcHBzcGVjaWZpYy9jb20uY2hyb21lLmRldnRvb2xzLmpzb24iO3M6NToicm91dGUiO047fXM6NjoiX2ZsYXNoIjthOjI6e3M6Mzoib2xkIjthOjA6e31zOjM6Im5ldyI7YTowOnt9fX0=', 1776845025);
 INSERT INTO `sessions` VALUES ('Ibv0ZUoIgmVQB8uLoURBVNco555FMxjXmY3nvfjm', NULL, '114.10.121.153', 'Mozilla/5.0 (Windows; U; Windows NT 5.2; en-US) AppleWebKit/537.36 (KHTML, like Gecko)  VivoBrowser/15.8.0.1 Chrome/131.0.6778.200 Safari/537.36', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiRVJxWEZmaldXZVd1aFVxZ3ZpNkpHZkFCVnFkSjJRUEI5dlp5V0g2RiI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NTY6Imh0dHBzOi8vc3ViZHVhYmxlLWNhcmluZ2x5LXZlcnRpZS5uZ3Jvay1mcmVlLmRldi9sYXBvcmFuIjtzOjU6InJvdXRlIjtOO31zOjY6Il9mbGFzaCI7YToyOntzOjM6Im9sZCI7YTowOnt9czozOiJuZXciO2E6MDp7fX19', 1776842802);
+INSERT INTO `sessions` VALUES ('lxzscuxX4hRy1C5Z9qOdydm38izBRjszfKRRN8i3', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiUFpjdWhHZG5qMEhVSGEyeWMyTU9NaUszQkVPMm1pOWFQQ3p3bDRMYiI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6MjM6Imh0dHA6Ly9wYXltZW50LWFwcC50ZXN0IjtzOjU6InJvdXRlIjtOO31zOjY6Il9mbGFzaCI7YToyOntzOjM6Im9sZCI7YTowOnt9czozOiJuZXciO2E6MDp7fX19', 1777614650);
 INSERT INTO `sessions` VALUES ('mqxI5vuKFfcl8S5oKkuMOh5FIobUPmtIJe2mzV7g', NULL, '103.175.49.134', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiTVpUMjlLaklCVTY3eTFYYXNHN0ZjaG00OUhBUmRHbmRwSHRHRW1jRiI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NTQ6Imh0dHBzOi8vc3ViZHVhYmxlLWNhcmluZ2x5LXZlcnRpZS5uZ3Jvay1mcmVlLmRldi9sb2dpbiI7czo1OiJyb3V0ZSI7Tjt9czo2OiJfZmxhc2giO2E6Mjp7czozOiJvbGQiO2E6MDp7fXM6MzoibmV3IjthOjA6e319fQ==', 1776845055);
+INSERT INTO `sessions` VALUES ('TrxXN35M3Npf87ljdny0UxPzjyTWHgxJ1t3lsQhL', NULL, '182.2.74.189', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36', 'YTozOntzOjY6Il90b2tlbiI7czo0MDoiQUZNc05Gc2QwUnlQaUlzY3dGVUtQUVJMWlRuSVdpc0FVZ0lQSEFTOCI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NDg6Imh0dHBzOi8vc3ViZHVhYmxlLWNhcmluZ2x5LXZlcnRpZS5uZ3Jvay1mcmVlLmRldiI7czo1OiJyb3V0ZSI7Tjt9czo2OiJfZmxhc2giO2E6Mjp7czozOiJvbGQiO2E6MDp7fXM6MzoibmV3IjthOjA6e319fQ==', 1776846995);
 
 -- ----------------------------
 -- Table structure for tagihan_settings

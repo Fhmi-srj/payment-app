@@ -5,9 +5,6 @@ import Pagination, { ITEMS_PER_PAGE_DEFAULT } from '../../components/Pagination'
 import { useAuth } from '../../contexts/AuthContext';
 
 const formatIDR = (n) => 'Rp' + parseInt(n || 0).toLocaleString('id-ID');
-const moneyLabels = { daftar_ulang: 'Daftar Ulang', syahriyah: 'Syahriyah', haflah: 'Haflah', seragam: 'Seragam', study_tour: 'Study Tour', kartu_santri: 'Kartu Santri' };
-const moneyFields = Object.keys(moneyLabels);
-
 const BULAN_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 function Tagihan() {
@@ -24,6 +21,7 @@ function Tagihan() {
     const [showDetail, setShowDetail] = useState(false);
     const [detailLoading, setDetailLoading] = useState(false);
     const [tagihanSettings, setTagihanSettings] = useState({});
+    const [tagihanList, setTagihanList] = useState([]);
     const [expandSyahriyah, setExpandSyahriyah] = useState(false);
     const [lembagas, setLembagas] = useState([]);
 
@@ -39,7 +37,10 @@ function Tagihan() {
                     settingsRes.json(),
                     lembagasRes.json()
                 ]);
-                if (settingsJson.success) setTagihanSettings(settingsJson.data);
+                if (settingsJson.success) {
+                    setTagihanSettings(settingsJson.data);
+                    setTagihanList(settingsJson.list);
+                }
                 if (lembagasJson.success) setLembagas(lembagasJson.data);
             } catch (e) { console.error('Failed to load initial data:', e); }
         };
@@ -97,9 +98,6 @@ function Tagihan() {
         finally { setDetailLoading(false); }
     };
 
-    const getTotalTagihan = (s) => moneyFields.reduce((sum, f) => sum + (s[f] || 0), 0);
-    const isLunas = (s) => getTotalTagihan(s) <= 0;
-
     const resetFilters = () => {
         setFilterLembaga(''); setFilterKelas(''); setFilterStatus(''); setSearch('');
     };
@@ -150,7 +148,6 @@ function Tagihan() {
         setTimeout(() => { win.print(); win.close(); }, 300);
     };
 
-    // ... (rest of Tagihan continues)
 
     // Pagination calculations
     const totalPages = Math.ceil(santris.length / itemsPerPage);
@@ -246,22 +243,19 @@ function Tagihan() {
                                 <th className="px-4 py-3 text-left font-semibold">Kelas</th>
                                 <th className="px-4 py-3 text-right font-semibold">Total Tagihan</th>
                                 <th className="px-4 py-3 text-center font-semibold">Status</th>
-                                <th className="px-4 py-3 text-center font-semibold">Progres</th>
                                 <th className="px-4 py-3 text-center font-semibold">Aksi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {loading ? (
-                                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400"><i className="fas fa-spinner fa-spin mr-1"></i>Memuat...</td></tr>
+                                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400"><i className="fas fa-spinner fa-spin mr-1"></i>Memuat...</td></tr>
                             ) : paginatedSantris.length === 0 ? (
-                                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">
+                                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">
                                     <i className="fas fa-inbox text-3xl mb-2 block"></i>Tidak ada data
                                 </td></tr>
                             ) : paginatedSantris.map((s, idx) => {
-                                const total = s.total_tagihan || getTotalTagihan(s);
+                                const total = s.total_tagihan;
                                 const lunas = total <= 0;
-                                const lunasCount = moneyFields.filter(f => (s[f] || 0) <= 0).length;
-                                const progressPct = (lunasCount / moneyFields.length) * 100;
 
                                 return (
                                     <tr key={s.id} className="hover:bg-gray-50">
@@ -278,17 +272,8 @@ function Tagihan() {
                                                 {lunas ? 'Lunas' : 'Nunggak'}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
-                                                    <div className={`h-full rounded-full transition-all ${progressPct >= 100 ? 'bg-green-500' : progressPct >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
-                                                        style={{ width: `${progressPct}%` }}></div>
-                                                </div>
-                                                <span className="text-[10px] text-gray-400 w-8">{Math.round(progressPct)}%</span>
-                                            </div>
-                                        </td>
                                         <td className="px-4 py-3 text-center">
-                                            <button onClick={() => openDetail(s)} className="text-green-600 hover:text-green-800 text-xs">
+                                            <button onClick={() => openDetail(s)} className="text-green-600 hover:text-green-800 text-xs shadow-sm bg-white border border-green-200 px-2.5 py-1 rounded-md">
                                                 <i className="fas fa-eye mr-1"></i>Detail
                                             </button>
                                         </td>
@@ -313,21 +298,21 @@ function Tagihan() {
             {/* Detail Modal */}
             <Modal isOpen={showDetail} onClose={() => setShowDetail(false)} maxWidth="max-w-2xl">
                 {detailLoading ? (
-                    <div className="modal-loading-spinner">
-                        <i className="fas fa-spinner fa-spin"></i>
+                    <div className="flex flex-col items-center justify-center p-8 text-gray-500">
+                        <i className="fas fa-spinner fa-spin text-2xl mb-2 text-green-600"></i>
                         <span>Memuat detail tagihan...</span>
                     </div>
                 ) : detailData ? (
                     <>
-                        <div className="p-5 border-b flex justify-between items-center">
+                        <div className="p-5 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
                             <div>
-                                <h3 className="font-semibold text-gray-800 text-lg">{detailData.santri.nama}</h3>
-                                <p className="text-xs text-gray-500">{detailData.santri.lembaga?.nama || '-'} · Kelas {detailData.santri.kelas}</p>
+                                <h3 className="font-semibold text-gray-800 text-lg"><i className="fas fa-user-circle mr-2 text-green-600"></i>{detailData.santri.nama}</h3>
+                                <p className="text-xs text-gray-500 mt-1">{detailData.santri.lembaga?.nama || '-'} · Kelas {detailData.santri.kelas}</p>
                             </div>
-                            <button onClick={() => setShowDetail(false)} className="text-gray-400 hover:text-gray-600"><i className="fas fa-times fa-lg"></i></button>
+                            <button onClick={() => setShowDetail(false)} className="w-8 h-8 flex items-center justify-center bg-white rounded-full text-gray-400 hover:text-gray-600 shadow-sm border border-gray-200"><i className="fas fa-times"></i></button>
                         </div>
 
-                        <div className="p-5">
+                        <div className="p-5 bg-white">
                             <h4 className="text-sm font-semibold text-gray-700 mb-3"><i className="fas fa-list-alt mr-2 text-green-600"></i>Detail Tagihan</h4>
                             <div className="space-y-2 mb-6">
                                 {detailData.breakdown.map((b, idx) => {
@@ -343,7 +328,7 @@ function Tagihan() {
                                                 <div className="flex items-center gap-3">
                                                     <i className={`fas ${b.lunas ? 'fa-check-circle text-green-500' : 'fa-times-circle text-red-500'}`}></i>
                                                     <span className="text-sm font-medium text-gray-700">
-                                                        {b.jenis} {isSyahriyah && !b.lunas && bulanBelum > 0 ? <span className="ml-1 text-xs text-red-500 font-normal">({bulanBelum} bulan belum lunas)</span> : ''}
+                                                        {b.jenis} {isSyahriyah && !b.lunas && bulanBelum > 0 ? <span className="ml-1 text-xs text-red-500 font-normal">({bulanBelum} bln blm lunas)</span> : ''}
                                                     </span>
                                                 </div>
                                                 <span className={`text-sm font-semibold ${b.lunas ? 'text-green-600' : 'text-red-600'}`}>
@@ -387,14 +372,14 @@ function Tagihan() {
                             ) : (
                                 <div className="space-y-2">
                                     {detailData.riwayat.map((r, idx) => (
-                                        <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                        <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-lg">
                                             <div>
                                                 <div className="text-xs font-medium text-gray-700">{new Date(r.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-                                                <div className="text-[10px] text-gray-400">{r.items.map(i => i.nama).join(', ')}</div>
+                                                <div className="text-[10px] text-gray-400 mt-0.5">{r.items.map(i => i.nama).join(', ')}</div>
                                             </div>
                                             <div className="text-right">
                                                 <div className="text-sm font-semibold text-green-600">{formatIDR(r.total)}</div>
-                                                <div className="text-[10px] text-gray-400">{r.metode}</div>
+                                                <div className="text-[10px] text-gray-400 mt-0.5">M-Via: {r.metode}</div>
                                             </div>
                                         </div>
                                     ))}
@@ -407,18 +392,18 @@ function Tagihan() {
 
             {/* Print Report Modal */}
             <Modal isOpen={showPrint} onClose={() => setShowPrint(false)} maxWidth="max-w-7xl">
-                <div className="p-4 border-b flex justify-between items-center">
+                <div className="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
                     <h3 className="font-semibold text-gray-800"><i className="fas fa-print mr-2 text-green-600"></i>Laporan Tagihan Syahriyah</h3>
                     <div className="flex gap-2">
-                        <button onClick={handlePrint} className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700">
-                            <i className="fas fa-print mr-1"></i>Cetak
+                        <button onClick={handlePrint} className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 shadow-sm flex items-center">
+                            <i className="fas fa-print mr-2"></i>Cetak
                         </button>
-                        <button onClick={() => setShowPrint(false)} className="text-gray-400 hover:text-gray-600"><i className="fas fa-times fa-lg"></i></button>
+                        <button onClick={() => setShowPrint(false)} className="w-9 h-9 flex items-center justify-center bg-white rounded-full text-gray-400 hover:text-gray-600 border border-gray-200"><i className="fas fa-times"></i></button>
                     </div>
                 </div>
-                <div className="p-4 overflow-auto" style={{ maxHeight: '75vh' }}>
+                <div className="p-4 overflow-auto bg-white" style={{ maxHeight: '75vh' }}>
                     {reportLoading ? (
-                        <div className="text-center py-8 text-gray-400"><i className="fas fa-spinner fa-spin mr-1"></i>Memuat data laporan...</div>
+                        <div className="text-center py-12 text-gray-400"><i className="fas fa-spinner fa-spin text-2xl mb-2 text-green-600 block"></i>Memuat data laporan...</div>
                     ) : (
                         <div ref={printRef}>
                             <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '9px' }}>

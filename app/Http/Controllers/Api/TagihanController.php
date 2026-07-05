@@ -4,17 +4,51 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Santri;
+use App\Models\TagihanSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class TagihanController extends Controller
 {
+    private function buildTotalTagihanSql()
+    {
+        $legacyKeys = TagihanSetting::getLegacyKeys();
+        $legacySum = implode(' + ', $legacyKeys);
+        
+        $customSettings = TagihanSetting::where('is_custom', true)->where('aktif', true)->get();
+        $customSumParts = [];
+        
+        foreach ($customSettings as $cs) {
+            $label = $cs->label ?? $cs->key;
+            
+            if ($cs->has_custom_nominal) {
+                $wisuda = $cs->nominal_wisudawan ?? 0;
+                $nonWisuda = $cs->nominal_non_wisudawan ?? 0;
+                $targetSql = "IF(santris.kelas = '3', {$wisuda}, {$nonWisuda})";
+            } else {
+                $nominal = $cs->nominal ?? 0;
+                $targetSql = "{$nominal}";
+            }
+            
+            $paidSql = "(SELECT COALESCE(SUM(ti.nominal), 0) FROM transaksi_items ti INNER JOIN transaksis t ON t.id = ti.transaksi_id WHERE t.santri_id = santris.id AND ti.nama LIKE '{$label}%')";
+            
+            $customSumParts[] = "GREATEST(0, {$targetSql} - {$paidSql})";
+        }
+        
+        $totalTagihanSql = "({$legacySum})";
+        if (count($customSumParts) > 0) {
+            $totalTagihanSql = "({$legacySum}) + " . implode(' + ', $customSumParts);
+        }
+        
+        return $totalTagihanSql;
+    }
+
     public function index(Request $request)
     {
-        $moneyFields = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
+        $totalTagihanSql = $this->buildTotalTagihanSql();
 
         $query = Santri::where('status', 'AKTIF')
-            ->select('*', DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + kartu_santri) as total_tagihan'));
+            ->select('*', DB::raw("{$totalTagihanSql} as total_tagihan"));
 
         // Filter lembaga
         if ($request->filled('lembaga')) {
@@ -29,15 +63,9 @@ class TagihanController extends Controller
         // Filter status bayar
         if ($request->filled('status_bayar')) {
             if ($request->status_bayar === 'lunas') {
-                foreach ($moneyFields as $f) {
-                    $query->where($f, '<=', 0);
-                }
+                $query->whereRaw("{$totalTagihanSql} <= 0");
             } elseif ($request->status_bayar === 'nunggak') {
-                $query->where(function ($q) use ($moneyFields) {
-                    foreach ($moneyFields as $f) {
-                        $q->orWhere($f, '>', 0);
-                    }
-                });
+                $query->whereRaw("{$totalTagihanSql} > 0");
             }
         }
 
@@ -56,20 +84,13 @@ class TagihanController extends Controller
 
     public function show(Santri $santri)
     {
-        $moneyFields = [
-            'daftar_ulang' => 'Daftar Ulang',
-            'syahriyah' => 'Syahriyah',
-            'haflah' => 'Haflah',
-            'seragam' => 'Seragam',
-            'study_tour' => 'Study Tour',
-            'kartu_santri' => 'Kartu Santri',
-        ];
+        $settings = TagihanSetting::where('aktif', true)->get();
+        $legacyKeys = TagihanSetting::getLegacyKeys();
+        
+        $syahriyahSetting = $settings->firstWhere('key', 'syahriyah');
+        $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 200000;
 
-        // Get nominal syahriyah per bulan from settings
-        $syahriyahSetting = \App\Models\TagihanSetting::where('key', 'syahriyah')->first();
-        $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 400000;
-
-        // Get paid months for this santri
+        // Get paid months for this santri (for Syahriyah)
         $paidMonths = DB::table('transaksi_items')
             ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
             ->where('transaksis.santri_id', $santri->id)
@@ -84,19 +105,39 @@ class TagihanController extends Controller
 
         $breakdown = [];
         $totalTagihan = 0;
-        foreach ($moneyFields as $field => $label) {
-            $sisa = $santri->$field;
+        
+        foreach ($settings as $setting) {
+            $label = $setting->label ?? ucwords(str_replace('_', ' ', $setting->key));
+            
+            if (in_array($setting->key, $legacyKeys)) {
+                $sisa = $santri->{$setting->key};
+            } else {
+                $paidSql = DB::table('transaksi_items')
+                    ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                    ->where('transaksis.santri_id', $santri->id)
+                    ->where('transaksi_items.nama', 'LIKE', $label . '%')
+                    ->sum('transaksi_items.nominal');
+                
+                if ($setting->has_custom_nominal) {
+                    $target = ($santri->kelas == '3') ? ($setting->nominal_wisudawan ?? 0) : ($setting->nominal_non_wisudawan ?? 0);
+                } else {
+                    $target = $setting->nominal ?? 0;
+                }
+                
+                $sisa = max(0, $target - $paidSql);
+            }
+            
             $totalTagihan += $sisa;
             
             $item = [
                 'jenis' => $label,
-                'field' => $field,
+                'field' => $setting->key,
                 'sisa' => $sisa,
                 'lunas' => $sisa <= 0,
             ];
 
             // Add monthly detail for syahriyah
-            if ($field === 'syahriyah') {
+            if ($setting->key === 'syahriyah') {
                 $bulanDetail = [];
                 for ($m = 0; $m < 12; $m++) {
                     $paid = isset($paidMonths[$m]) ? (int) $paidMonths[$m]->total_paid : 0;
@@ -147,33 +188,55 @@ class TagihanController extends Controller
 
     public function summary()
     {
-        $moneyFields = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
         $aktif = Santri::where('status', 'AKTIF');
-
         $totalSantri = (clone $aktif)->count();
-        $totalTunggakan = 0;
-        foreach ($moneyFields as $f) {
-            $totalTunggakan += (clone $aktif)->sum($f);
-        }
-
-        // Count nunggak
-        $santriNunggak = (clone $aktif)->where(function ($q) use ($moneyFields) {
-            foreach ($moneyFields as $f) {
-                $q->orWhere($f, '>', 0);
-            }
-        })->count();
-
+        
+        $totalTagihanSql = $this->buildTotalTagihanSql();
+        $santriNunggak = (clone $aktif)->whereRaw("{$totalTagihanSql} > 0")->count();
         $santriLunas = $totalSantri - $santriNunggak;
 
-        // Breakdown per jenis
+        $totalTunggakan = (clone $aktif)->sum(DB::raw($totalTagihanSql));
+
+        $settings = TagihanSetting::where('aktif', true)->get();
+        $legacyKeys = TagihanSetting::getLegacyKeys();
+        
         $breakdownJenis = [];
-        foreach ($moneyFields as $f) {
-            $sisa = (clone $aktif)->where($f, '>', 0)->sum($f);
-            $jumlah = (clone $aktif)->where($f, '>', 0)->count();
+        
+        foreach ($settings as $setting) {
+            $label = $setting->label ?? ucwords(str_replace('_', ' ', $setting->key));
+            
+            if (in_array($setting->key, $legacyKeys)) {
+                $sisa = (clone $aktif)->where($setting->key, '>', 0)->sum($setting->key);
+                $jumlah = (clone $aktif)->where($setting->key, '>', 0)->count();
+            } else {
+                // For custom setting, we must sum GREATEST(0, Target - Paid) for all active santri
+                
+                if ($setting->has_custom_nominal) {
+                    $wisuda = $setting->nominal_wisudawan ?? 0;
+                    $nonWisuda = $setting->nominal_non_wisudawan ?? 0;
+                    $targetSql = "IF(santris.kelas = '3', {$wisuda}, {$nonWisuda})";
+                } else {
+                    $nominal = $setting->nominal ?? 0;
+                    $targetSql = "{$nominal}";
+                }
+                $paidSql = "(SELECT COALESCE(SUM(ti.nominal), 0) FROM transaksi_items ti INNER JOIN transaksis t ON t.id = ti.transaksi_id WHERE t.santri_id = santris.id AND ti.nama LIKE '{$label}%')";
+                
+                $fieldSisaSql = "GREATEST(0, {$targetSql} - {$paidSql})";
+                
+                $result = DB::table('santris')
+                    ->where('status', 'AKTIF')
+                    ->whereRaw("{$fieldSisaSql} > 0")
+                    ->selectRaw("SUM({$fieldSisaSql}) as total_sisa, COUNT(*) as jumlah_santri")
+                    ->first();
+                    
+                $sisa = $result->total_sisa ?? 0;
+                $jumlah = $result->jumlah_santri ?? 0;
+            }
+            
             if ($sisa > 0) {
                 $breakdownJenis[] = [
-                    'jenis' => str_replace('_', ' ', ucwords($f, '_')),
-                    'field' => $f,
+                    'jenis' => $label,
+                    'field' => $setting->key,
                     'total_sisa' => (int) $sisa,
                     'jumlah_santri' => $jumlah,
                 ];
@@ -192,12 +255,10 @@ class TagihanController extends Controller
         ]);
     }
 
-    /**
-     * Report: per-month syahriyah payment status for all filtered santri
-     */
     public function report(Request $request)
     {
         $query = Santri::where('status', 'AKTIF');
+        $totalTagihanSql = $this->buildTotalTagihanSql();
 
         if ($request->filled('lembaga')) {
             $query->where('lembaga_id', $request->lembaga);
@@ -206,17 +267,10 @@ class TagihanController extends Controller
             $query->where('kelas', $request->kelas);
         }
         if ($request->filled('status_bayar')) {
-            $moneyFields = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
             if ($request->status_bayar === 'lunas') {
-                foreach ($moneyFields as $f) {
-                    $query->where($f, '<=', 0);
-                }
+                $query->whereRaw("{$totalTagihanSql} <= 0");
             } elseif ($request->status_bayar === 'nunggak') {
-                $query->where(function ($q) use ($moneyFields) {
-                    foreach ($moneyFields as $f) {
-                        $q->orWhere($f, '>', 0);
-                    }
-                });
+                $query->whereRaw("{$totalTagihanSql} > 0");
             }
         }
         if ($request->filled('search')) {
@@ -227,23 +281,25 @@ class TagihanController extends Controller
 
         // Get paid months from transaksi_items for these santris
         $santriIds = $santris->pluck('id');
-        $paidMonths = DB::table('transaksi_items')
-            ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
-            ->whereIn('transaksis.santri_id', $santriIds)
-            ->where('transaksi_items.nama', 'like', '%Syahriyah%')
-            ->whereNotNull('transaksi_items.bulan')
-            ->select('transaksis.santri_id', 'transaksi_items.bulan', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
-            ->groupBy('transaksis.santri_id', 'transaksi_items.bulan')
-            ->get();
-
-        // Build a map: santri_id => [bulan => total_paid]
+        
         $paidMap = [];
-        foreach ($paidMonths as $pm) {
-            $paidMap[$pm->santri_id][$pm->bulan] = (int) $pm->total_paid;
+        if ($santriIds->isNotEmpty()) {
+            $paidMonths = DB::table('transaksi_items')
+                ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                ->whereIn('transaksis.santri_id', $santriIds)
+                ->where('transaksi_items.nama', 'like', '%Syahriyah%')
+                ->whereNotNull('transaksi_items.bulan')
+                ->select('transaksis.santri_id', 'transaksi_items.bulan', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
+                ->groupBy('transaksis.santri_id', 'transaksi_items.bulan')
+                ->get();
+                
+            foreach ($paidMonths as $pm) {
+                $paidMap[$pm->santri_id][$pm->bulan] = (int) $pm->total_paid;
+            }
         }
 
         // Get nominal per bulan from settings database
-        $syahriyahSetting = \App\Models\TagihanSetting::where('key', 'syahriyah')->first();
+        $syahriyahSetting = TagihanSetting::where('key', 'syahriyah')->first();
         $perBulan = $syahriyahSetting ? $syahriyahSetting->nominal : ($request->filled('nominal_syahriyah') ? (int) $request->nominal_syahriyah : 400000);
 
         $reportData = $santris->map(function ($s) use ($paidMap, $perBulan) {

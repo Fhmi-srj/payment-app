@@ -6,13 +6,18 @@ use Illuminate\Database\Eloquent\Model;
 
 class TagihanSetting extends Model
 {
-    protected $fillable = ['key', 'nominal', 'nominal_wisudawan', 'nominal_non_wisudawan', 'aktif'];
+    protected $fillable = [
+        'key', 'label', 'icon', 'nominal', 'nominal_wisudawan', 'nominal_non_wisudawan',
+        'aktif', 'is_custom', 'has_custom_nominal',
+    ];
 
     protected $casts = [
         'nominal' => 'integer',
         'nominal_wisudawan' => 'integer',
         'nominal_non_wisudawan' => 'integer',
         'aktif' => 'boolean',
+        'is_custom' => 'boolean',
+        'has_custom_nominal' => 'boolean',
     ];
 
     /**
@@ -24,12 +29,46 @@ class TagihanSetting extends Model
         $map = [];
         foreach ($settings as $s) {
             $map[$s->key] = [
+                'id' => $s->id,
+                'label' => $s->label,
+                'icon' => $s->icon,
                 'nominal' => $s->nominal,
                 'nominal_wisudawan' => $s->nominal_wisudawan,
                 'nominal_non_wisudawan' => $s->nominal_non_wisudawan,
                 'aktif' => $s->aktif,
+                'is_custom' => $s->is_custom,
+                'has_custom_nominal' => $s->has_custom_nominal,
             ];
         }
         return $map;
+    }
+
+    /**
+     * Get all settings as a list (for frontend CRUD)
+     */
+    public static function getAllAsList()
+    {
+        return self::orderBy('id')->get()->map(function ($s) {
+            return [
+                'id' => $s->id,
+                'key' => $s->key,
+                'label' => $s->label,
+                'icon' => $s->icon,
+                'nominal' => $s->nominal,
+                'nominal_wisudawan' => $s->nominal_wisudawan,
+                'nominal_non_wisudawan' => $s->nominal_non_wisudawan,
+                'aktif' => $s->aktif,
+                'is_custom' => $s->is_custom,
+                'has_custom_nominal' => $s->has_custom_nominal,
+            ];
+        });
+    }
+
+    /**
+     * Get the list of legacy field keys that have columns in santris table
+     */
+    public static function getLegacyKeys()
+    {
+        return ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
     }
 }

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Santri;
 use App\Models\ActivityLog;
+use App\Models\TagihanSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -48,29 +50,59 @@ class SantriController extends Controller
         }
 
         $santris = $query->get();
-
-        // If requested, include syahriyah monthly detail
+        $santriIds = $santris->pluck('id');
+        
+        $settings = TagihanSetting::where('aktif', true)->get();
+        $customSettings = $settings->where('is_custom', true);
+        
+        // Include syahriyah monthly detail if requested
+        $paidMap = [];
+        $nominalPerBulan = 200000;
+        
         if ($request->filled('include_syahriyah_detail')) {
-            $syahriyahSetting = \App\Models\TagihanSetting::where('key', 'syahriyah')->first();
+            $syahriyahSetting = $settings->firstWhere('key', 'syahriyah');
             $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 400000;
 
-            $santriIds = $santris->pluck('id');
-            $paidMonths = \Illuminate\Support\Facades\DB::table('transaksi_items')
-                ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
-                ->whereIn('transaksis.santri_id', $santriIds)
-                ->where('transaksi_items.nama', 'like', '%Syahriyah%')
-                ->whereNotNull('transaksi_items.bulan')
-                ->select('transaksis.santri_id', 'transaksi_items.bulan', \Illuminate\Support\Facades\DB::raw('SUM(transaksi_items.nominal) as total_paid'))
-                ->groupBy('transaksis.santri_id', 'transaksi_items.bulan')
-                ->get();
-
-            $paidMap = [];
-            foreach ($paidMonths as $pm) {
-                $paidMap[$pm->santri_id][$pm->bulan] = (int) $pm->total_paid;
+            if ($santriIds->isNotEmpty()) {
+                $paidMonths = DB::table('transaksi_items')
+                    ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                    ->whereIn('transaksis.santri_id', $santriIds)
+                    ->where('transaksi_items.nama', 'like', '%Syahriyah%')
+                    ->whereNotNull('transaksi_items.bulan')
+                    ->select('transaksis.santri_id', 'transaksi_items.bulan', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
+                    ->groupBy('transaksis.santri_id', 'transaksi_items.bulan')
+                    ->get();
+    
+                foreach ($paidMonths as $pm) {
+                    $paidMap[$pm->santri_id][$pm->bulan] = (int) $pm->total_paid;
+                }
             }
+        }
+        
+        // Include custom tags
+        $customPaidMap = [];
+        if ($customSettings->isNotEmpty() && $santriIds->isNotEmpty()) {
+            foreach ($customSettings as $cs) {
+                $label = $cs->label ?? $cs->key;
+                
+                $paidCustom = DB::table('transaksi_items')
+                    ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                    ->whereIn('transaksis.santri_id', $santriIds)
+                    ->where('transaksi_items.nama', 'like', $label . '%')
+                    ->select('transaksis.santri_id', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
+                    ->groupBy('transaksis.santri_id')
+                    ->get();
+                    
+                foreach ($paidCustom as $pc) {
+                    $customPaidMap[$cs->key][$pc->santri_id] = (int) $pc->total_paid;
+                }
+            }
+        }
 
-            $santris = $santris->map(function ($s) use ($paidMap, $nominalPerBulan) {
-                $arr = $s->toArray();
+        $santris = $santris->map(function ($s) use ($paidMap, $nominalPerBulan, $request, $customSettings, $customPaidMap) {
+            $arr = $s->toArray();
+            
+            if ($request->filled('include_syahriyah_detail')) {
                 $paid = $paidMap[$s->id] ?? [];
                 $bulanDetail = [];
                 for ($m = 0; $m < 12; $m++) {
@@ -84,9 +116,22 @@ class SantriController extends Controller
                 }
                 $arr['syahriyah_bulan'] = $bulanDetail;
                 $arr['syahriyah_nominal_per_bulan'] = $nominalPerBulan;
-                return $arr;
-            });
-        }
+            }
+            
+            if ($customSettings->isNotEmpty()) {
+                foreach ($customSettings as $cs) {
+                    $paid = $customPaidMap[$cs->key][$s->id] ?? 0;
+                    if ($cs->has_custom_nominal) {
+                        $target = ($s->kelas == '3') ? ($cs->nominal_wisudawan ?? 0) : ($cs->nominal_non_wisudawan ?? 0);
+                    } else {
+                        $target = $cs->nominal ?? 0;
+                    }
+                    $arr[$cs->key] = max(0, $target - $paid);
+                }
+            }
+            
+            return $arr;
+        });
 
         return response()->json([
             'success' => true,
@@ -231,45 +276,37 @@ class SantriController extends Controller
         ]);
 
         $updatedCount = 0;
+        $legacyKeys = TagihanSetting::getLegacyKeys();
+        
         foreach ($request->settings as $key => $data) {
-            $nominal = intval($data['nominal'] ?? 0);
-            $aktif = filter_var($data['aktif'] ?? true, FILTER_VALIDATE_BOOLEAN);
+            // Only update legacy tagihans on santris table
+            if (in_array($key, $legacyKeys)) {
+                $nominal = intval($data['nominal'] ?? 0);
+                $aktif = filter_var($data['aktif'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
-            $validFields = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
-            $prefixMap = [
-                'daftar_ulang' => 'Daftar Ulang',
-                'syahriyah' => 'Syahriyah',
-                'haflah' => 'Haflah',
-                'seragam' => 'Seragam',
-                'study_tour' => 'Study Tour',
-                'kartu_santri' => 'Kartu Santri',
-            ];
-            
-            // Subquery to calculate how much has already been paid for this specific category
-            $prefix = $prefixMap[$key] ?? $key;
-            $subquery = "(SELECT COALESCE(SUM(ti.nominal), 0) FROM transaksi_items ti INNER JOIN transaksis t ON t.id = ti.transaksi_id WHERE t.santri_id = santris.id AND ti.nama LIKE '{$prefix}%')";
+                $prefix = ucwords(str_replace('_', ' ', $key));
+                $subquery = "(SELECT COALESCE(SUM(ti.nominal), 0) FROM transaksi_items ti INNER JOIN transaksis t ON t.id = ti.transaksi_id WHERE t.santri_id = santris.id AND ti.nama LIKE '{$prefix}%')";
 
-            if ($key === 'haflah' && $aktif) {
-                $nominalWisudawan = intval($data['nominal_wisudawan'] ?? 0);
-                $nominalNonWisudawan = intval($data['nominal_non_wisudawan'] ?? 0);
-                
-                if ($nominalWisudawan >= 0) {
-                    $count = Santri::where('status', 'AKTIF')->where('kelas', '3')
-                        ->update(['haflah' => \Illuminate\Support\Facades\DB::raw("GREATEST(0, $nominalWisudawan - $subquery)")]);
+                if ($key === 'haflah' && $aktif) {
+                    $nominalWisudawan = intval($data['nominal_wisudawan'] ?? 0);
+                    $nominalNonWisudawan = intval($data['nominal_non_wisudawan'] ?? 0);
+                    
+                    if ($nominalWisudawan >= 0) {
+                        $count = Santri::where('status', 'AKTIF')->where('kelas', '3')
+                            ->update(['haflah' => DB::raw("GREATEST(0, $nominalWisudawan - $subquery)")]);
+                        $updatedCount += $count;
+                    }
+                    if ($nominalNonWisudawan >= 0) {
+                        $count = Santri::where('status', 'AKTIF')->whereIn('kelas', ['1', '2'])
+                            ->update(['haflah' => DB::raw("GREATEST(0, $nominalNonWisudawan - $subquery)")]);
+                        $updatedCount += $count;
+                    }
+                } else if ($aktif && $nominal >= 0) {
+                    $nominalToSet = ($key === 'syahriyah') ? $nominal * 12 : $nominal;
+                    $count = Santri::where('status', 'AKTIF')
+                        ->update([$key => DB::raw("GREATEST(0, $nominalToSet - $subquery)")]);
                     $updatedCount += $count;
                 }
-                if ($nominalNonWisudawan >= 0) {
-                    $count = Santri::where('status', 'AKTIF')->whereIn('kelas', ['1', '2'])
-                        ->update(['haflah' => \Illuminate\Support\Facades\DB::raw("GREATEST(0, $nominalNonWisudawan - $subquery)")]);
-                    $updatedCount += $count;
-                }
-            } else if (in_array($key, $validFields) && $aktif && $nominal >= 0) {
-                // Untuk syahriyah: nominal di settings = per bulan, tapi field di santri = total tahunan
-                $nominalToSet = ($key === 'syahriyah') ? $nominal * 12 : $nominal;
-                // Update SEMUA santri aktif ke nominal baru, tapi KONTRAKAN DENGAN tagihan yang sudah dibayar!
-                $count = Santri::where('status', 'AKTIF')
-                    ->update([$key => \Illuminate\Support\Facades\DB::raw("GREATEST(0, $nominalToSet - $subquery)")]);
-                $updatedCount += $count;
             }
         }
 
@@ -368,12 +405,41 @@ class SantriController extends Controller
         }
 
         $santris = $query->with('lembaga')->get();
+        $santriIds = $santris->pluck('id');
+
+        $settings = TagihanSetting::where('aktif', true)->get();
+        
+        $customSettings = $settings->where('is_custom', true);
+        $legacyKeys = TagihanSetting::getLegacyKeys();
+        
+        $customPaidMap = [];
+        if ($customSettings->isNotEmpty() && $santriIds->isNotEmpty()) {
+            foreach ($customSettings as $cs) {
+                $label = $cs->label ?? $cs->key;
+                $paidCustom = DB::table('transaksi_items')
+                    ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                    ->whereIn('transaksis.santri_id', $santriIds)
+                    ->where('transaksi_items.nama', 'like', $label . '%')
+                    ->select('transaksis.santri_id', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
+                    ->groupBy('transaksis.santri_id')
+                    ->get();
+                    
+                foreach ($paidCustom as $pc) {
+                    $customPaidMap[$cs->key][$pc->santri_id] = (int) $pc->total_paid;
+                }
+            }
+        }
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
 
         // Header
-        $headers = ['Lembaga', 'Nama', 'Kelas', 'Alamat', 'Daftar Ulang', 'Syahriyah', 'Haflah', 'Seragam', 'Study Tour', 'Sekolah', 'Kartu Santri', 'NIS', 'TTL', 'Jenis Kelamin', 'Agama', 'No HP', 'Tahun Masuk', 'Ayah', 'Ibu', 'Kerja Ayah', 'Kerja Ibu', 'Status'];
+        $headers = ['Lembaga', 'Nama', 'Kelas', 'Alamat'];
+        foreach ($settings as $s) {
+            $headers[] = $s->label ?? ucwords(str_replace('_', ' ', $s->key));
+        }
+        $headers = array_merge($headers, ['NIS', 'TTL', 'Jenis Kelamin', 'Agama', 'No HP', 'Tahun Masuk', 'Ayah', 'Ibu', 'Kerja Ayah', 'Kerja Ibu', 'Status']);
+        
         foreach ($headers as $col => $header) {
             $sheet->setCellValue([$col + 1, 1], $header);
         }
@@ -381,28 +447,39 @@ class SantriController extends Controller
         // Data
         foreach ($santris as $idx => $santri) {
             $row = $idx + 2;
-            $sheet->setCellValue([1, $row], $santri->lembaga ? $santri->lembaga->nama : '-');
-            $sheet->setCellValue([2, $row], $santri->nama);
-            $sheet->setCellValue([3, $row], $santri->kelas);
-            $sheet->setCellValue([4, $row], $santri->alamat);
-            $sheet->setCellValue([5, $row], $santri->daftar_ulang);
-            $sheet->setCellValue([6, $row], $santri->syahriyah);
-            $sheet->setCellValue([7, $row], $santri->haflah);
-            $sheet->setCellValue([8, $row], $santri->seragam);
-            $sheet->setCellValue([9, $row], $santri->study_tour);
-            $sheet->setCellValue([10, $row], $santri->sekolah);
-            $sheet->setCellValue([11, $row], $santri->kartu_santri);
-            $sheet->setCellValue([12, $row], $santri->nis);
-            $sheet->setCellValue([13, $row], $santri->ttl);
-            $sheet->setCellValue([14, $row], $santri->jenis_kelamin);
-            $sheet->setCellValue([15, $row], $santri->agama);
-            $sheet->setCellValue([16, $row], $santri->no_hp);
-            $sheet->setCellValue([17, $row], $santri->tahun_masuk);
-            $sheet->setCellValue([18, $row], $santri->ayah);
-            $sheet->setCellValue([19, $row], $santri->ibu);
-            $sheet->setCellValue([20, $row], $santri->kerja_ayah);
-            $sheet->setCellValue([21, $row], $santri->kerja_ibu);
-            $sheet->setCellValue([22, $row], $santri->status);
+            $col = 1;
+            
+            $sheet->setCellValue([$col++, $row], $santri->lembaga ? $santri->lembaga->nama : '-');
+            $sheet->setCellValue([$col++, $row], $santri->nama);
+            $sheet->setCellValue([$col++, $row], $santri->kelas);
+            $sheet->setCellValue([$col++, $row], $santri->alamat);
+            
+            foreach ($settings as $s) {
+                if ($s->is_custom) {
+                    $paid = $customPaidMap[$s->key][$santri->id] ?? 0;
+                    if ($s->has_custom_nominal) {
+                        $target = ($santri->kelas == '3') ? ($s->nominal_wisudawan ?? 0) : ($s->nominal_non_wisudawan ?? 0);
+                    } else {
+                        $target = $s->nominal ?? 0;
+                    }
+                    $sisa = max(0, $target - $paid);
+                    $sheet->setCellValue([$col++, $row], $sisa);
+                } else {
+                    $sheet->setCellValue([$col++, $row], $santri->{$s->key} ?? 0);
+                }
+            }
+            
+            $sheet->setCellValue([$col++, $row], $santri->nis);
+            $sheet->setCellValue([$col++, $row], $santri->ttl);
+            $sheet->setCellValue([$col++, $row], $santri->jenis_kelamin);
+            $sheet->setCellValue([$col++, $row], $santri->agama);
+            $sheet->setCellValue([$col++, $row], $santri->no_hp);
+            $sheet->setCellValue([$col++, $row], $santri->tahun_masuk);
+            $sheet->setCellValue([$col++, $row], $santri->ayah);
+            $sheet->setCellValue([$col++, $row], $santri->ibu);
+            $sheet->setCellValue([$col++, $row], $santri->kerja_ayah);
+            $sheet->setCellValue([$col++, $row], $santri->kerja_ibu);
+            $sheet->setCellValue([$col++, $row], $santri->status);
         }
 
         ActivityLog::log('exported', "Mengexport {$santris->count()} data santri ke Excel");
@@ -417,4 +494,3 @@ class SantriController extends Controller
         ]);
     }
 }
-

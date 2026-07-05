@@ -1,15 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useRef } from 'react';
 import { API_BASE, authFetch } from '../../config/api';
 import Swal from 'sweetalert2';
 
-const baseProducts = [
-    { key: 'daftar_ulang', label: 'Daftar Ulang', icon: 'fas fa-file-signature' },
-    { key: 'haflah', label: 'Haflah', icon: 'fas fa-graduation-cap' },
-    { key: 'seragam', label: 'Seragam', icon: 'fas fa-tshirt' },
-    { key: 'study_tour', label: 'Study Tour', icon: 'fas fa-bus' },
-    { key: 'kartu_santri', label: 'Kartu Santri', icon: 'fas fa-id-card' },
-];
 const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const formatIDR = (num) => 'Rp' + parseInt(num || 0).toLocaleString('id-ID');
 const parseIDR = (str) => parseInt(String(str).replace(/\D/g, '')) || 0;
@@ -21,10 +13,10 @@ function Kasir() {
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [activeCards, setActiveCards] = useState({});
     const [cardValues, setCardValues] = useState({});
-    const [receiptData, setReceiptData] = useState(null);
-    
-    // Load tagihan settings from API instead of localStorage
+
+    // Load tagihan settings from API
     const [tagihanSettings, setTagihanSettings] = useState({});
+    const [tagihanList, setTagihanList] = useState([]);
     const [settingsLoading, setSettingsLoading] = useState(true);
     
     useEffect(() => {
@@ -32,8 +24,9 @@ function Kasir() {
             try {
                 const res = await authFetch(`${API_BASE}/settings/tagihan`);
                 const json = await res.json();
-                if (json.success && json.data) {
+                if (json.success && json.list) {
                     setTagihanSettings(json.data);
+                    setTagihanList(json.list);
                 }
             } catch (e) { console.error('Failed to load tagihan settings:', e); }
             finally { setSettingsLoading(false); }
@@ -41,13 +34,13 @@ function Kasir() {
         loadSettings();
     }, []);
     
-    const showSyahriyah = !tagihanSettings['syahriyah'] || tagihanSettings['syahriyah'].aktif !== false;
     const [metode, setMetode] = useState('Cash');
     const [showShortcuts, setShowShortcuts] = useState(false);
     const sugRef = useRef(null);
     const searchInputRef = useRef(null);
     
-    const activeProducts = baseProducts.filter(p => !tagihanSettings[p.key] || tagihanSettings[p.key].aktif !== false);
+    const activeProducts = tagihanList.filter(p => p.key !== 'syahriyah' && (!tagihanSettings[p.key] || tagihanSettings[p.key].aktif !== false));
+    const showSyahriyah = tagihanList.some(p => p.key === 'syahriyah') && (!tagihanSettings['syahriyah'] || tagihanSettings['syahriyah'].aktif !== false);
 
     useEffect(() => {
         const handler = (e) => { if (sugRef.current && !sugRef.current.contains(e.target)) setShowSuggestions(false); };
@@ -58,7 +51,6 @@ function Kasir() {
     // Keyboard shortcuts
     useEffect(() => {
         const onKey = (e) => {
-            // Skip if inside input/textarea/select
             const tag = document.activeElement?.tagName;
             const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
@@ -99,6 +91,7 @@ function Kasir() {
         setShowSuggestions(false);
         setActiveCards({});
         setCardValues({});
+
         // Fetch full detail with paid months
         try {
             const res = await authFetch(`${API_BASE}/kasir/detail/${s.id}`);
@@ -143,7 +136,7 @@ function Kasir() {
                     setCardValues(v => ({ ...v, [cardKey]: getTagihan(cardKey).toLocaleString('id-ID') }));
                 } else {
                     const pk = parts[0];
-                    const perBulan = (tagihanSettings[pk] && tagihanSettings[pk].nominal) ? Number(tagihanSettings[pk].nominal) : (pk === 'syahriyah' ? 400000 : 0);
+                    const perBulan = (tagihanSettings[pk] && tagihanSettings[pk].nominal) ? Number(tagihanSettings[pk].nominal) : (pk === 'syahriyah' ? 200000 : 0);
                     setCardValues(v => ({ ...v, [cardKey]: perBulan.toLocaleString('id-ID') }));
                 }
             }
@@ -166,7 +159,7 @@ function Kasir() {
             const parts = cardKey.split('-');
             let label;
             if (parts.length === 1) {
-                label = baseProducts.find(p => p.key === cardKey)?.label || cardKey;
+                label = tagihanList.find(p => p.key === cardKey)?.label || cardKey;
             } else {
                 label = `Syahriyah ${bulan[parseInt(parts[1])]}`;
             }
@@ -196,41 +189,17 @@ function Kasir() {
             });
             const json = await res.json();
             if (json.success) {
-                // Prepare receipt data
-                const profil = JSON.parse(localStorage.getItem('profil_pondok') || '{}');
-                const receipt = {
-                    namaPondok: profil.nama_pondok || 'Pondok Pesantren Nurul Huda An-Najjah',
-                    alamat: profil.alamat || '',
-                    telepon: profil.telepon || '',
-                    santriNama: selectedSantri.nama,
-                    santriKelas: selectedSantri.kelas || '-',
-                    santriLembaga: selectedSantri.lembaga?.nama || '-',
-                    items: summaryItems.map(i => ({ label: i.label, nominal: i.nominal })),
-                    total,
-                    metode,
-                    tanggal: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }),
-                    waktu: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-                    noTransaksi: json.data?.id ? `TRX-${String(json.data.id).padStart(6, '0')}` : '-',
-                    kasir: json.data?.santri?.nama || 'Admin',
-                };
-                setReceiptData(receipt);
-
-                // Auto print after short delay to let React render the receipt
-                setTimeout(() => {
-                    window.print();
-                    
-                    Swal.fire({
-                        title: '<i class="fas fa-check-circle text-green-500"></i> Transaksi Berhasil!',
-                        html: `<div class="text-left p-4 bg-gray-50 rounded-lg mt-3">
-                            <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Santri:</span><span class="font-semibold">${selectedSantri.nama}</span></div>
-                            <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Lembaga:</span><span class="font-semibold">${selectedSantri.lembaga?.nama || '-'}</span></div>
-                            <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Metode:</span><span class="font-semibold">${metode}</span></div>
-                            <div class="flex justify-between py-2 text-lg"><span class="text-gray-600 font-semibold">Total:</span><span class="font-bold text-green-600">${formatIDR(total)}</span></div>
-                        </div><p class="text-sm text-gray-500 mt-3"><i class="fas fa-sync-alt mr-1"></i> Data Induk & Riwayat telah diperbarui.</p>`,
-                        icon: 'success', confirmButtonColor: '#16a34a', confirmButtonText: '<i class="fas fa-check mr-1"></i> Selesai'
-                    });
-                    clearSelection();
-                }, 300);
+                Swal.fire({
+                    title: '<i class="fas fa-check-circle text-green-500"></i> Transaksi Berhasil!',
+                    html: `<div class="text-left p-4 bg-gray-50 rounded-lg mt-3">
+                        <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Santri:</span><span class="font-semibold">${selectedSantri.nama}</span></div>
+                        <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Lembaga:</span><span class="font-semibold">${selectedSantri.lembaga?.nama || '-'}</span></div>
+                        <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Metode:</span><span class="font-semibold">${metode}</span></div>
+                        <div class="flex justify-between py-2 text-lg"><span class="text-gray-600 font-semibold">Total:</span><span class="font-bold text-green-600">${formatIDR(total)}</span></div>
+                    </div><p class="text-sm text-gray-500 mt-3"><i class="fas fa-print mr-1"></i>Struk sedang dicetak otomatis...</p>`,
+                    icon: 'success', confirmButtonColor: '#16a34a', confirmButtonText: '<i class="fas fa-check mr-1"></i> Selesai'
+                });
+                clearSelection();
             } else {
                 Swal.fire({ title: 'Gagal', text: json.message || 'Transaksi gagal', icon: 'error' });
             }
@@ -245,6 +214,15 @@ function Kasir() {
         const active = activeCards[cardKey];
         const disabled = noSantri || lunas;
 
+        const infoSetting = tagihanSettings[key] || {};
+
+        let defaultNominal = 0;
+        if (infoSetting.has_custom_nominal) {
+            defaultNominal = (selectedSantri && selectedSantri.kelas === '3') ? (infoSetting.nominal_wisudawan || 0) : (infoSetting.nominal_non_wisudawan || 0);
+        } else {
+            defaultNominal = infoSetting.nominal || 0;
+        }
+
         return (
             <div key={key}
                 className={`produk-card flex flex-col items-center border rounded-lg p-2 cursor-pointer transition-all text-center relative
@@ -253,7 +231,7 @@ function Kasir() {
                 {icon && <i className={`${icon} ${active ? 'text-[#16a34a]' : 'text-gray-400'} text-lg mb-1`}></i>}
                 <span className="text-xs font-medium mb-1">{label}</span>
                 <div className={`text-xs font-semibold tagihan-amount ${noSantri ? 'text-gray-400' : lunas ? 'text-green-600' : 'text-red-600'}`}>
-                    {noSantri ? '-' : lunas ? 'LUNAS' : formatIDR(type === 'tambahan' ? tagihan : (key === 'syahriyah' ? (tagihanSettings[key]?.nominal ? Number(tagihanSettings[key].nominal) : 400000) : 0))}
+                    {noSantri ? '-' : lunas ? 'LUNAS' : formatIDR(type === 'tambahan' ? tagihan : defaultNominal)}
                 </div>
                 <input type="text" inputMode="numeric"
                     className="w-full text-center rounded px-1 py-1 bg-gray-100 border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-green-500 mt-1"
@@ -300,6 +278,14 @@ function Kasir() {
             </div>
         );
     };
+
+    if (settingsLoading) {
+        return (
+            <div className="bg-white rounded-lg shadow p-6 text-center text-gray-400">
+                <i className="fas fa-spinner fa-spin mr-2"></i>Memuat data Kasir...
+            </div>
+        );
+    }
 
     return (
         <>
@@ -370,7 +356,7 @@ function Kasir() {
                 <div className="lg:col-span-5">
                     <div className="bg-white rounded-lg shadow p-4 h-full">
                         <h2 className="text-base font-semibold text-gray-800 mb-3 pb-2 border-b">
-                            <i className="fas fa-calendar-alt mr-2 text-green-600"></i>Tagihan Bulanan
+                            <i className="fas fa-calendar-alt mr-2 text-green-600"></i>Tagihan Syahriyah
                         </h2>
                         {(!showSyahriyah) ? (
                             <p className="text-xs text-gray-400 italic mt-4 text-center">Tagihan bulanan saat ini dinonaktifkan.</p>
@@ -439,49 +425,7 @@ function Kasir() {
                 </div>
             )}
 
-            {/* Hidden Thermal Receipt - only visible during print */}
-            {receiptData && createPortal(
-                <div id="thermal-receipt" className="thermal-receipt">
-                    <div className="receipt-header">
-                        <div className="receipt-title">{receiptData.namaPondok}</div>
-                        {receiptData.alamat && <div className="receipt-subtitle">{receiptData.alamat}</div>}
-                        {receiptData.telepon && <div className="receipt-subtitle">Telp: {receiptData.telepon}</div>}
-                    </div>
-                    <div className="receipt-divider">================================</div>
-                    <div className="receipt-info">
-                        <div className="receipt-row"><span>No</span><span>{receiptData.noTransaksi}</span></div>
-                        <div className="receipt-row"><span>Tgl</span><span>{receiptData.tanggal}</span></div>
-                        <div className="receipt-row"><span>Jam</span><span>{receiptData.waktu}</span></div>
-                    </div>
-                    <div className="receipt-divider">--------------------------------</div>
-                    <div className="receipt-info">
-                        <div className="receipt-row"><span>Santri</span><span>{receiptData.santriNama}</span></div>
-                        <div className="receipt-row"><span>Kelas</span><span>{receiptData.santriKelas}</span></div>
-                        <div className="receipt-row"><span>Lembaga</span><span>{receiptData.santriLembaga}</span></div>
-                    </div>
-                    <div className="receipt-divider">================================</div>
-                    <div className="receipt-items">
-                        {receiptData.items.map((item, idx) => (
-                            <div key={idx} className="receipt-item">
-                                <div className="receipt-item-name">{item.label}</div>
-                                <div className="receipt-item-price">{formatIDR(item.nominal)}</div>
-                            </div>
-                        ))}
-                    </div>
-                    <div className="receipt-divider">================================</div>
-                    <div className="receipt-total">
-                        <div className="receipt-row"><span><strong>TOTAL</strong></span><span><strong>{formatIDR(receiptData.total)}</strong></span></div>
-                        <div className="receipt-row"><span>Metode</span><span>{receiptData.metode}</span></div>
-                    </div>
-                    <div className="receipt-divider">--------------------------------</div>
-                    <div className="receipt-footer">
-                        <div>Terima kasih atas pembayarannya</div>
-                        <div>Semoga Allah membalas kebaikan Anda</div>
-                        <div style={{marginTop: '4px', fontSize: '8px'}}>*** Struk ini adalah bukti pembayaran sah ***</div>
-                    </div>
-                </div>,
-                document.body
-            )}
+
         </>
     );
 }

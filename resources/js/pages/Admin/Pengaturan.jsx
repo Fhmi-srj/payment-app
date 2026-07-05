@@ -4,17 +4,6 @@ import { API_BASE, authFetch } from '../../config/api';
 import { useTahunAjaran } from '../../contexts/TahunAjaranContext';
 import Swal from 'sweetalert2';
 
-const defaultTagihan = [
-    { key: 'daftar_ulang', label: 'Daftar Ulang', icon: 'fas fa-file-signature' },
-    { key: 'syahriyah', label: 'Syahriyah (Per Bulan)', icon: 'fas fa-calendar-alt' },
-    { key: 'haflah', label: 'Haflah', icon: 'fas fa-star' },
-    { key: 'seragam', label: 'Seragam', icon: 'fas fa-tshirt' },
-    { key: 'study_tour', label: 'Study Tour', icon: 'fas fa-bus' },
-    { key: 'kartu_santri', label: 'Kartu Santri', icon: 'fas fa-id-card' },
-];
-
-
-
 function Pengaturan() {
     const [activeTab, setActiveTab] = useState('tahun-ajaran');
 
@@ -216,25 +205,38 @@ function ProfilPondok() {
 
 function JenisTagihan() {
     const [tagihanSettings, setTagihanSettings] = useState({});
+    const [tagihanList, setTagihanList] = useState([]);
     const [loading, setLoading] = useState(true);
     
-    // Modal state
-    const [showModal, setShowModal] = useState(false);
+    // Modal state for saving changes
+    const [showSaveModal, setShowSaveModal] = useState(false);
     const [modalTab, setModalTab] = useState('keep'); // 'keep' or 'reset'
     const [isSaving, setIsSaving] = useState(false);
 
-    // Load settings from API
+    // Modal state for form
+    const [formModal, setFormModal] = useState({ open: false, mode: 'add', id: null });
+    const [formData, setFormData] = useState({
+        label: '',
+        icon: 'fas fa-money-bill-wave',
+        has_custom_nominal: false,
+        nominal: 0,
+        nominal_wisudawan: 0,
+        nominal_non_wisudawan: 0
+    });
+
+    const loadSettings = async () => {
+        try {
+            const res = await authFetch(`${API_BASE}/settings/tagihan`);
+            const json = await res.json();
+            if (json.success && json.list) {
+                setTagihanSettings(json.data);
+                setTagihanList(json.list);
+            }
+        } catch (e) { console.error('Failed to load tagihan settings:', e); }
+        finally { setLoading(false); }
+    };
+
     useEffect(() => {
-        const loadSettings = async () => {
-            try {
-                const res = await authFetch(`${API_BASE}/settings/tagihan`);
-                const json = await res.json();
-                if (json.success && json.data) {
-                    setTagihanSettings(json.data);
-                }
-            } catch (e) { console.error('Failed to load tagihan settings:', e); }
-            finally { setLoading(false); }
-        };
         loadSettings();
     }, []);
 
@@ -249,7 +251,7 @@ function JenisTagihan() {
     };
 
     const handleSaveClick = () => {
-        setShowModal(true);
+        setShowSaveModal(true);
         setModalTab('keep'); // Default safe option
     };
 
@@ -258,7 +260,6 @@ function JenisTagihan() {
         const updateMode = modalTab;
         
         try {
-            // 1. Save settings to database
             const saveRes = await authFetch(`${API_BASE}/settings/tagihan`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -271,7 +272,6 @@ function JenisTagihan() {
                 return;
             }
 
-            // 2. Sync nominal to all santri
             const syncRes = await authFetch(`${API_BASE}/santri/bulk-tagihan`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -280,7 +280,7 @@ function JenisTagihan() {
 
             const syncJson = await syncRes.json();
             if (syncJson.success) {
-                setShowModal(false);
+                setShowSaveModal(false);
                 Swal.fire({ 
                     icon: 'success', 
                     title: 'Berhasil!', 
@@ -288,14 +288,70 @@ function JenisTagihan() {
                     timer: 2500, 
                     showConfirmButton: false 
                 });
+                loadSettings();
             } else {
                 Swal.fire('Gagal', syncJson.message || 'Gagal menyinkronisasi tagihan', 'error');
             }
         } catch (error) {
-            console.error(error);
             Swal.fire('Error', 'Terjadi kesalahan koneksi ke server', 'error');
         } finally {
             setIsSaving(false);
+        }
+    };
+
+    const openFormModal = (mode, item = null) => {
+        if (mode === 'edit' && item) {
+            setFormData({
+                label: item.label || '',
+                icon: item.icon || 'fas fa-money-bill-wave',
+                has_custom_nominal: item.has_custom_nominal || false,
+                nominal: item.nominal || 0,
+                nominal_wisudawan: item.nominal_wisudawan || 0,
+                nominal_non_wisudawan: item.nominal_non_wisudawan || 0
+            });
+            setFormModal({ open: true, mode, id: item.id });
+        } else {
+            setFormData({
+                label: '',
+                icon: 'fas fa-money-bill-wave',
+                has_custom_nominal: false,
+                nominal: 0,
+                nominal_wisudawan: 0,
+                nominal_non_wisudawan: 0
+            });
+            setFormModal({ open: true, mode, id: null });
+        }
+    };
+
+    const handleFormSubmit = async (e) => {
+        e.preventDefault();
+        
+        try {
+            let res;
+            if (formModal.mode === 'add') {
+                res = await authFetch(`${API_BASE}/settings/tagihan/create`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+            } else {
+                res = await authFetch(`${API_BASE}/settings/tagihan/${formModal.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+            }
+            
+            const json = await res.json();
+            if (json.success) {
+                Swal.fire({ icon: 'success', title: 'Berhasil!', text: json.message, timer: 1500, showConfirmButton: false });
+                setFormModal({ open: false, mode: 'add', id: null });
+                loadSettings();
+            } else {
+                Swal.fire('Gagal', json.message, 'error');
+            }
+        } catch (error) {
+            Swal.fire('Error', 'Terjadi kesalahan koneksi', 'error');
         }
     };
 
@@ -309,21 +365,39 @@ function JenisTagihan() {
 
     return (
         <div className="bg-white rounded-lg shadow p-6 relative">
-            <h2 className="text-sm font-semibold text-gray-800 mb-4"><i className="fas fa-list mr-2 text-green-600"></i>Jenis & Nominal Default Tagihan</h2>
-            <p className="text-xs text-gray-500 mb-4">Daftar jenis tagihan beserta nominal default yang akan digunakan sebagai basis tagihan bagi semua santri.</p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-3">
+                <div>
+                    <h2 className="text-sm font-semibold text-gray-800"><i className="fas fa-list mr-2 text-green-600"></i>Jenis & Nominal Default Tagihan</h2>
+                    <p className="text-xs text-gray-500 mt-1">Kelola jenis tagihan beserta nominal default yang berlaku untuk santri aktif.</p>
+                </div>
+                <button onClick={() => openFormModal('add')} className="px-3 py-2 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700 shadow whitespace-nowrap">
+                    <i className="fas fa-plus mr-1"></i> Tambah Jenis
+                </button>
+            </div>
+            
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                {defaultTagihan.map(item => {
-                    const setting = { aktif: true, nominal: '', ...tagihanSettings[item.key] };
+                {tagihanList.map(item => {
+                    const setting = { aktif: true, ...tagihanSettings[item.key] };
                     return (
-                        <div key={item.key} className={`flex flex-col gap-3 p-4 rounded-lg border transition-colors ${setting.aktif ? 'bg-gray-50 border-gray-200 hover:border-green-300' : 'bg-gray-100 border-gray-200 opacity-60'}`}>
+                        <div key={item.key} className={`flex flex-col gap-3 p-4 rounded-lg border transition-colors relative group ${setting.aktif ? 'bg-gray-50 border-gray-200 hover:border-green-300' : 'bg-gray-100 border-gray-200 opacity-60'}`}>
+                            
+                            {item.is_custom && (
+                                <button onClick={() => openFormModal('edit', item)} className="absolute top-3 inset-x-1/2 left-auto right-[3.5rem] w-7 h-7 bg-white border border-gray-200 text-gray-600 rounded-md opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center hover:bg-gray-50" title="Edit Jenis Tagihan">
+                                    <i className="fas fa-edit text-xs"></i>
+                                </button>
+                            )}
+
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${setting.aktif ? 'bg-green-100' : 'bg-gray-200'}`}>
-                                        <i className={`${item.icon} ${setting.aktif ? 'text-green-600' : 'text-gray-400'}`}></i>
+                                        <i className={`${item.icon || 'fas fa-money-bill-wave'} ${setting.aktif ? 'text-green-600' : 'text-gray-400'}`}></i>
                                     </div>
                                     <div>
-                                        <div className={`text-sm font-medium ${setting.aktif ? 'text-gray-700' : 'text-gray-500'}`}>{item.label}</div>
-                                        <div className="text-[10px] text-gray-400">Field: {item.key}</div>
+                                        <div className={`text-sm font-medium ${setting.aktif ? 'text-gray-700' : 'text-gray-500'}`}>
+                                            {item.label}
+                                            {item.is_custom && <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-blue-100 text-blue-700">Custom</span>}
+                                        </div>
+                                        <div className="text-[10px] text-gray-400">Sistem Key: {item.key}</div>
                                     </div>
                                 </div>
                                 <label className="relative inline-flex items-center cursor-pointer">
@@ -332,7 +406,7 @@ function JenisTagihan() {
                                 </label>
                             </div>
                             <div>
-                                {item.key === 'haflah' ? (
+                                {item.has_custom_nominal ? (
                                     <div className="grid grid-cols-1 gap-2">
                                         <div>
                                             <label className="block text-xs font-medium text-gray-600 mb-1">Nominal Wisudawan (Kelas 3) (Rp)</label>
@@ -366,7 +440,7 @@ function JenisTagihan() {
                                             onChange={(e) => handleChange(item.key, 'nominal', e.target.value)}
                                             disabled={!setting.aktif}
                                             className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif && 'bg-gray-100'}`}
-                                            placeholder={`Contoh nominal ${item.label.toLowerCase()}`}
+                                            placeholder={`Contoh nominal ${item.label?.toLowerCase()}`}
                                         />
                                     </>
                                 )}
@@ -375,22 +449,104 @@ function JenisTagihan() {
                     );
                 })}
             </div>
-            <div className="flex justify-end">
-                <button onClick={handleSaveClick} className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 shadow flex items-center transition">
-                    <i className="fas fa-cog mr-2"></i>Simpan Perubahan
-                </button>
+            
+            <div className="flex justify-end p-4 bg-green-50 border border-green-100 rounded-lg">
+                <div className="flex items-center gap-4">
+                    <span className="text-xs text-green-700 hidden md:block">Anda perlu menyimpan manual jika ada perubahan nominal.</span>
+                    <button onClick={handleSaveClick} className="px-5 py-2.5 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 shadow-md flex items-center transition">
+                        <i className="fas fa-save mr-2"></i>Simpan Perubahan
+                    </button>
+                </div>
             </div>
 
+            {/* Modal Tambah/Edit Jenis */}
+            {formModal.open && createPortal(
+                <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/60 p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md animate-fade-in-up">
+                        <div className="px-6 py-4 border-b flex justify-between items-center">
+                            <h3 className="font-bold text-gray-800">{formModal.mode === 'add' ? 'Tambah Jenis Tagihan' : 'Edit Jenis Tagihan'}</h3>
+                            <button type="button" onClick={() => setFormModal({ open: false, mode: 'add', id: null })} className="text-gray-400 hover:text-gray-600">
+                                <i className="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <form onSubmit={handleFormSubmit}>
+                            <div className="p-6 space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Label Tagihan</label>
+                                    <input type="text" value={formData.label} onChange={(e) => setFormData({...formData, label: e.target.value})} required placeholder="Cth: Uang Makan" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Pilih Ikon Tagihan</label>
+                                    <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 bg-gray-50 p-3 rounded-lg border border-gray-200 h-32 overflow-y-auto mb-2">
+                                        {[
+                                            'fas fa-money-bill-wave', 'fas fa-money-bill', 'fas fa-money-check-alt', 'fas fa-coins', 'fas fa-wallet', 'fas fa-receipt',
+                                            'fas fa-book', 'fas fa-quran', 'fas fa-tshirt', 'fas fa-bus', 'fas fa-id-card', 'fas fa-school',
+                                            'fas fa-graduation-cap', 'fas fa-star', 'fas fa-file-signature', 'fas fa-calendar-alt', 'fas fa-laptop', 
+                                            'fas fa-futbol', 'fas fa-utensils', 'fas fa-bed', 'fas fa-building', 'fas fa-mosque'
+                                        ].map(iconClass => (
+                                            <button 
+                                                key={iconClass} 
+                                                type="button" 
+                                                onClick={() => setFormData({...formData, icon: iconClass})}
+                                                className={`aspect-square flex items-center justify-center rounded-lg border transition-all ${formData.icon === iconClass ? 'bg-green-100 border-green-500 text-green-700 shadow-sm scale-110' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-100'}`}
+                                            >
+                                                <i className={`${iconClass} text-lg`}></i>
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <div className="w-10 h-10 shrink-0 bg-green-50 rounded border border-green-200 flex items-center justify-center">
+                                            <i className={`${formData.icon || 'fas fa-money-bill-wave'} text-green-600 text-lg`}></i>
+                                        </div>
+                                        <input type="text" value={formData.icon} onChange={(e) => setFormData({...formData, icon: e.target.value})} placeholder="Atau ketik class manual manual..." className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" />
+                                    </div>
+                                    <p className="text-[10px] text-gray-500 mt-1">Anda dapat memilih ikon dari kotak di atas atau mengisi menggunakan class FontAwesome 5 secara manual.</p>
+                                </div>
+                                <div className="pt-2">
+                                    <label className="flex items-center gap-2 cursor-pointer mb-2">
+                                        <input type="checkbox" checked={formData.has_custom_nominal} onChange={(e) => setFormData({...formData, has_custom_nominal: e.target.checked})} className="accent-green-600" />
+                                        <span className="text-sm font-medium text-gray-700">Terapkan Nominal Berbeda (Sesuai Kelas)</span>
+                                    </label>
+                                </div>
+                                
+                                {formData.has_custom_nominal ? (
+                                    <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 rounded border border-gray-200">
+                                        <div>
+                                            <label className="block text-xs text-gray-600 mb-1">Nominal Kelas 3</label>
+                                            <input type="number" min="0" value={formData.nominal_wisudawan} onChange={(e) => setFormData({...formData, nominal_wisudawan: parseInt(e.target.value) || 0})} className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs text-gray-600 mb-1">Nominal Kelas 1 & 2</label>
+                                            <input type="number" min="0" value={formData.nominal_non_wisudawan} onChange={(e) => setFormData({...formData, nominal_non_wisudawan: parseInt(e.target.value) || 0})} className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" />
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="p-3 bg-gray-50 rounded border border-gray-200">
+                                        <label className="block text-xs text-gray-600 mb-1">Tagihan Default</label>
+                                        <input type="number" min="0" value={formData.nominal} onChange={(e) => setFormData({...formData, nominal: parseInt(e.target.value) || 0})} className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" />
+                                    </div>
+                                )}
+                            </div>
+                            <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-2">
+                                <button type="button" onClick={() => setFormModal({ open: false, mode: 'add', id: null })} className="px-4 py-2 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-100 transition">Batal</button>
+                                <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded text-sm hover:bg-green-700 transition font-medium">Simpan</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>,
+                document.body
+            )}
+
             {/* Custom Modal with Tabs */}
-            {showModal && createPortal(
-                <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-transparent backdrop-blur-sm p-4">
+            {showSaveModal && createPortal(
+                <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4">
                     <div className="bg-white rounded-xl shadow-[0_0_40px_rgba(0,0,0,0.1)] border border-gray-200 w-full max-w-xl overflow-hidden animate-fade-in-up">
                         <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
                             <div>
                                 <h3 className="text-lg font-bold text-gray-800">Terapkan Pembaruan Nominal?</h3>
                                 <p className="text-xs text-gray-500 mt-0.5">Pilih metode penerapan ke data santri</p>
                             </div>
-                            <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200">
+                            <button onClick={() => setShowSaveModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200">
                                 <i className="fas fa-times"></i>
                             </button>
                         </div>
@@ -446,7 +602,7 @@ function JenisTagihan() {
                         </div>
 
                         <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-3 items-center">
-                            <button onClick={() => setShowModal(false)} className="px-5 py-2.5 bg-white border border-gray-300 font-medium text-gray-700 rounded-lg text-sm hover:bg-gray-100 transition-colors">Batal</button>
+                            <button onClick={() => setShowSaveModal(false)} className="px-5 py-2.5 bg-white border border-gray-300 font-medium text-gray-700 rounded-lg text-sm hover:bg-gray-100 transition-colors">Batal</button>
                             <button disabled={isSaving} onClick={handleProceedSave} className={`px-5 py-2.5 text-white font-medium rounded-lg text-sm flex items-center shadow-md transition-all duration-200 ${modalTab === 'keep' ? 'bg-green-600 hover:bg-green-700 shadow-green-600/30' : 'bg-red-600 hover:bg-red-700 shadow-red-600/30'} disabled:opacity-70 disabled:shadow-none`}>
                                 {isSaving ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className="fas fa-paper-plane mr-2"></i>}
                                 {isSaving ? 'Menyimpan...' : (modalTab === 'keep' ? 'Terapkan Penyesuaian' : 'Mengerti, Lakukan Reset')}

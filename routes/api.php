@@ -88,6 +88,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Settings
     Route::get('settings/tagihan', [SettingController::class, 'tagihanIndex']);
     Route::post('settings/tagihan', [SettingController::class, 'tagihanStore']);
+    Route::post('settings/tagihan/create', [SettingController::class, 'tagihanCreate']);
+    Route::put('settings/tagihan/{id}', [SettingController::class, 'tagihanUpdateSingle']);
     Route::get('settings/lembaga', [SettingController::class, 'lembagaIndex']);
     Route::post('settings/lembaga', [SettingController::class, 'lembagaStore']);
     Route::put('settings/lembaga/{lembaga}', [SettingController::class, 'lembagaUpdate']);

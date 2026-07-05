@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\PrintJob;
 use App\Models\Santri;
+use App\Models\TagihanSetting;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +33,7 @@ class KasirController extends Controller
      */
     public function detail(Santri $santri)
     {
-        $syahriyahSetting = \App\Models\TagihanSetting::where('key', 'syahriyah')->first();
+        $syahriyahSetting = TagihanSetting::where('key', 'syahriyah')->first();
         $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 200000;
 
         // Get paid months
@@ -60,6 +62,27 @@ class KasirController extends Controller
         $data['syahriyah_bulan'] = $bulanDetail;
         $data['syahriyah_nominal_per_bulan'] = $nominalPerBulan;
 
+        // Calculate custom billing type balances
+        $customSettings = TagihanSetting::where('is_custom', true)->where('aktif', true)->get();
+        foreach ($customSettings as $cs) {
+            $label = $cs->label ?? $cs->key;
+            $totalPaid = DB::table('transaksi_items')
+                ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                ->where('transaksis.santri_id', $santri->id)
+                ->where('transaksi_items.nama', 'LIKE', $label . '%')
+                ->sum('transaksi_items.nominal');
+
+            if ($cs->has_custom_nominal) {
+                $nominal = ($santri->kelas == '3') 
+                    ? ($cs->nominal_wisudawan ?? 0) 
+                    : ($cs->nominal_non_wisudawan ?? 0);
+            } else {
+                $nominal = $cs->nominal ?? 0;
+            }
+
+            $data[$cs->key] = max(0, $nominal - $totalPaid);
+        }
+
         return response()->json([
             'success' => true,
             'data' => $data,
@@ -78,6 +101,18 @@ class KasirController extends Controller
         ]);
 
         $santri = Santri::findOrFail($request->santri_id);
+
+        // Build dynamic field map from tagihan settings
+        $legacyKeys = TagihanSetting::getLegacyKeys();
+        $allSettings = TagihanSetting::all();
+        $fieldMap = [];
+        foreach ($allSettings as $s) {
+            $label = $s->label ?? ucwords(str_replace('_', ' ', $s->key));
+            $fieldMap[$label] = [
+                'key' => $s->key,
+                'is_legacy' => in_array($s->key, $legacyKeys),
+            ];
+        }
 
         DB::beginTransaction();
         try {
@@ -100,21 +135,10 @@ class KasirController extends Controller
                     'bulan' => $item['bulan'] ?? null,
                 ]);
 
-                // Reduce santri's tagihan based on item name
-                $fieldMap = [
-                    'Daftar Ulang' => 'daftar_ulang',
-                    'Syahriyah' => 'syahriyah',
-                    'Haflah' => 'haflah',
-                    'Seragam' => 'seragam',
-                    'Study Tour' => 'study_tour',
-                    'Sekolah' => 'sekolah',
-                    'Kartu Santri' => 'kartu_santri',
-                ];
-
-                // Check if this is a tagihan tambahan item
+                // Reduce santri's tagihan for legacy fields
                 $itemName = $item['nama'];
-                if (isset($fieldMap[$itemName])) {
-                    $field = $fieldMap[$itemName];
+                if (isset($fieldMap[$itemName]) && $fieldMap[$itemName]['is_legacy']) {
+                    $field = $fieldMap[$itemName]['key'];
                     $santri->$field = max(0, $santri->$field - $item['nominal']);
                 }
 
@@ -127,6 +151,37 @@ class KasirController extends Controller
             $santri->save();
 
             DB::commit();
+
+            // Create print job for automatic printing via print server
+            try {
+                $profil = TagihanSetting::where('key', 'profil_pondok')->first();
+                $profilData = $profil ? (is_string($profil->value) ? json_decode($profil->value, true) : $profil->value) : [];
+
+                PrintJob::create([
+                    'transaksi_id' => $transaksi->id,
+                    'receipt_data' => [
+                        'nama_pondok' => $profilData['nama_pondok'] ?? 'Pondok Pesantren Nurul Huda An-Najjah',
+                        'alamat' => $profilData['alamat'] ?? '',
+                        'telepon' => $profilData['telepon'] ?? '',
+                        'no_transaksi' => 'TRX-' . str_pad($transaksi->id, 6, '0', STR_PAD_LEFT),
+                        'tanggal' => now()->translatedFormat('d F Y'),
+                        'waktu' => now()->format('H:i'),
+                        'santri_nama' => $santri->nama,
+                        'santri_kelas' => $santri->kelas ?? '-',
+                        'santri_lembaga' => $santri->lembaga->nama ?? '-',
+                        'items' => collect($request->items)->map(fn($item) => [
+                            'label' => $item['nama'],
+                            'nominal' => $item['nominal'],
+                        ])->toArray(),
+                        'total' => $total,
+                        'metode' => $request->metode,
+                    ],
+                    'status' => 'pending',
+                ]);
+            } catch (\Exception $e) {
+                // Don't fail the transaction if print job creation fails
+                \Log::warning('Failed to create print job: ' . $e->getMessage());
+            }
 
             return response()->json([
                 'success' => true,

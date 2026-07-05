@@ -4,11 +4,7 @@ import Swal from 'sweetalert2';
 import Modal from '../../components/Modal';
 import Pagination, { ITEMS_PER_PAGE_DEFAULT } from '../../components/Pagination';
 
-const moneyFields = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
-const moneyLabels = { daftar_ulang: 'Daftar Ulang', syahriyah: 'Syahriyah', haflah: 'Haflah', seragam: 'Seragam', study_tour: 'Study Tour', kartu_santri: 'Kartu Santri' };
 const BULAN_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
-
-
 
 function DataInduk() {
     const [data, setData] = useState([]);
@@ -22,7 +18,8 @@ function DataInduk() {
     const [filterKelas, setFilterKelas] = useState('');
     const [filterJenisKelamin, setFilterJenisKelamin] = useState('');
     const [lembagas, setLembagas] = useState([]);
-    
+    const [tagihanList, setTagihanList] = useState([]);
+    const [tagihanSettings, setTagihanSettings] = useState({});
     
     const [showStatusFilter, setShowStatusFilter] = useState(false);
     const [showLembagaFilter, setShowLembagaFilter] = useState(false);
@@ -59,16 +56,27 @@ function DataInduk() {
         finally { setLoading(false); }
     }, [search, filterLembaga, filterYayasan, filterKelas, filterJenisKelamin, filterStatus, sortCol, sortDir, expandSyahriyahCols]);
 
-    const fetchLembagas = useCallback(async () => {
+    const fetchInitialData = useCallback(async () => {
         try {
-            const res = await authFetch(`${API_BASE}/settings/lembaga`);
-            const json = await res.json();
-            if (json.success) setLembagas(json.data);
+            const [lembagasRes, tagihanRes] = await Promise.all([
+                authFetch(`${API_BASE}/settings/lembaga`),
+                authFetch(`${API_BASE}/settings/tagihan`),
+            ]);
+            const [lembagasJson, tagihanJson] = await Promise.all([
+                lembagasRes.json(),
+                tagihanRes.json()
+            ]);
+            
+            if (lembagasJson.success) setLembagas(lembagasJson.data);
+            if (tagihanJson.success) {
+                setTagihanSettings(tagihanJson.data);
+                setTagihanList(tagihanJson.list);
+            }
         } catch (e) { console.error(e); }
     }, []);
 
     useEffect(() => { loadData(); }, [loadData]);
-    useEffect(() => { fetchLembagas(); }, [fetchLembagas]);
+    useEffect(() => { fetchInitialData(); }, [fetchInitialData]);
 
     // Reset page when filters change
     useEffect(() => { setCurrentPage(1); }, [search, filterLembaga, filterYayasan, filterKelas, filterJenisKelamin, filterStatus]);
@@ -102,7 +110,12 @@ function DataInduk() {
 
     const openModal = (mode, item = null) => {
         setModalMode(mode);
-        setEditItem(item || { lembaga_id: lembagas[0]?.id || '', nama: '', kelas: '', alamat: '', daftar_ulang: 0, syahriyah: 0, haflah: 0, seragam: 0, study_tour: 0, kartu_santri: 0, nis: '', ttl: '', jenis_kelamin: '', agama: '', no_hp: '', tahun_masuk: '', ayah: '', ibu: '', kerja_ayah: '', kerja_ibu: '', yayasan: 'Simbangkulon', status: 'AKTIF' });
+        const initData = { lembaga_id: lembagas[0]?.id || '', nama: '', kelas: '', alamat: '', nis: '', ttl: '', jenis_kelamin: '', agama: '', no_hp: '', tahun_masuk: '', ayah: '', ibu: '', kerja_ayah: '', kerja_ibu: '', yayasan: 'Simbangkulon', status: 'AKTIF' };
+        
+        // Setup legacy tagihan default 0
+        tagihanList.filter(t => !t.is_custom).forEach(t => { initData[t.key] = 0; });
+        
+        setEditItem(item || initData);
         setModalOpen(true);
     };
 
@@ -110,7 +123,12 @@ function DataInduk() {
         e.preventDefault();
         const fd = new FormData(e.target);
         const body = {};
-        for (const [k, v] of fd.entries()) body[k] = moneyFields.includes(k) ? (+v || 0) : v;
+        
+        const legacyKeys = tagihanList.filter(t => !t.is_custom).map(t => t.key);
+        for (const [k, v] of fd.entries()) {
+            body[k] = legacyKeys.includes(k) ? (+v || 0) : v;
+        }
+        
         try {
             const url = modalMode === 'add' ? `${API_BASE}/santri` : `${API_BASE}/santri/${editItem.id}`;
             const method = modalMode === 'add' ? 'POST' : 'PUT';
@@ -199,6 +217,7 @@ function DataInduk() {
     };
 
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const showSyahriyahFields = tagihanList.some(t => t.key === 'syahriyah');
 
     return (
         <>
@@ -321,25 +340,25 @@ function DataInduk() {
                                                 </div>
                                             </div>
                                         </th>
-                                        {moneyFields.map(f => (
-                                            <React.Fragment key={f}>
-                                                <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => f === 'syahriyah' ? undefined : handleSort(f)}>
+                                        {tagihanList.map(t => (
+                                            <React.Fragment key={t.key}>
+                                                <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => t.key === 'syahriyah' ? undefined : handleSort(t.key)}>
                                                     <div className="flex items-center">
-                                                        <span>{moneyLabels[f]}</span>
-                                                        {f !== 'syahriyah' && <i className={`${sortIcon(f)} text-green-700 ml-1`}></i>}
-                                                        {f === 'syahriyah' && (
+                                                        <span>{t.label}</span>
+                                                        {t.key !== 'syahriyah' && <i className={`${sortIcon(t.key)} text-green-700 ml-1`}></i>}
+                                                        {t.key === 'syahriyah' && (
                                                             <button
                                                                 onClick={(e) => { e.stopPropagation(); setExpandSyahriyahCols(!expandSyahriyahCols); }}
                                                                 className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-medium transition-all ${expandSyahriyahCols ? 'bg-green-600 text-white' : 'bg-green-100 text-green-700 hover:bg-green-200'}`}
                                                                 title={expandSyahriyahCols ? 'Tutup detail bulan' : 'Lihat detail per bulan'}
                                                             >
-                                                                <i className={`fas fa-chevron-${expandSyahriyahCols ? 'left' : 'right'} text-[8px] mr-0.5`}></i>
+                                                                <i className={`fas fa-chevron-${expandSyahriyahCols ? 'left' : 'right'} text-[8px] mr-1`}></i>
                                                                 {expandSyahriyahCols ? 'Tutup' : 'Detail'}
                                                             </button>
                                                         )}
                                                     </div>
                                                 </th>
-                                                {f === 'syahriyah' && expandSyahriyahCols && BULAN_NAMES.map((bln, bi) => (
+                                                {t.key === 'syahriyah' && expandSyahriyahCols && BULAN_NAMES.map((bln, bi) => (
                                                     <th key={`syh-${bi}`} className="px-2 py-3 whitespace-nowrap text-center select-none" style={{ fontSize: '10px', minWidth: '55px' }}>
                                                         {bln}
                                                     </th>
@@ -381,79 +400,81 @@ function DataInduk() {
                             </thead>
                             <tbody>
                                 {loading ? (
-                                    <tr><td colSpan={isMobile ? 6 : 24} className="text-center py-8 text-gray-400">Memuat...</td></tr>
+                                    <tr><td colSpan={isMobile ? 6 : (25 + tagihanList.length + (expandSyahriyahCols ? 12 : 0))} className="text-center py-12 text-gray-400 font-medium"><i className="fas fa-spinner fa-spin mr-2"></i>Memuat...</td></tr>
                                 ) : paginatedData.length === 0 ? (
-                                    <tr><td colSpan={isMobile ? 6 : 24} className="text-center py-8 text-gray-400">Tidak ada data</td></tr>
+                                    <tr><td colSpan={isMobile ? 6 : (25 + tagihanList.length + (expandSyahriyahCols ? 12 : 0))} className="text-center py-12 text-gray-400 font-medium">Tidak ada data</td></tr>
                                 ) : paginatedData.map((item, idx) => (
                                     <React.Fragment key={item.id}>
                                         <tr className={`hover:bg-green-50 align-top ${selectedIds.has(item.id) ? 'bg-green-100' : 'bg-gray-50'}`}>
-                                            <td className="px-2 py-3 align-middle" style={{ position: 'sticky', left: 0, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb' }}><input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelectOne(item.id)} className="accent-green-600" /></td>
-                                            <td className="pl-4 pr-2 py-3 align-middle select-none" style={{ position: 'sticky', left: 32, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb' }}>{(currentPage - 1) * itemsPerPage + idx + 1}</td>
+                                            <td className="px-2 py-3 align-middle border-b border-gray-100" style={{ position: 'sticky', left: 0, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb' }}><input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelectOne(item.id)} className="accent-green-600" /></td>
+                                            <td className="pl-4 pr-2 py-3 align-middle select-none border-b border-gray-100" style={{ position: 'sticky', left: 32, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb' }}>{(currentPage - 1) * itemsPerPage + idx + 1}</td>
                                             {isMobile && (
-                                                <td className="py-2 px-2 align-middle select-none text-center cursor-pointer" onClick={() => toggleExpand(idx)}>
+                                                <td className="py-2 px-2 align-middle select-none text-center cursor-pointer border-b border-gray-100" onClick={() => toggleExpand(idx)}>
                                                     <i className={`fas fa-${expandedRows.has(idx) ? 'minus' : 'plus'} text-green-700`}></i>
                                                 </td>
                                             )}
-                                            <td className="px-3 py-3 align-middle select-none whitespace-nowrap" style={{ position: 'sticky', left: 72, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb', borderRight: '2px solid #e5e7eb' }}>{item.nama}</td>
-                                            {!isMobile && <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.nis || '-'}</td>}
-                                            {!isMobile && <td className="px-3 py-3 align-middle select-none font-medium text-green-700 whitespace-nowrap">{item.lembaga?.nama || '-'}</td>}
-                                            {!isMobile && <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.yayasan || '-'}</td>}
+                                            <td className="px-3 py-3 align-middle select-none whitespace-nowrap font-medium border-b border-gray-100 text-gray-800" style={{ position: 'sticky', left: 72, zIndex: 1, background: selectedIds.has(item.id) ? '#dcfce7' : '#f9fafb', borderRight: '2px solid #e5e7eb' }}>{item.nama}</td>
+                                            {!isMobile && <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.nis || '-'}</td>}
+                                            {!isMobile && <td className="px-3 py-3 align-middle select-none font-medium text-green-700 whitespace-nowrap border-b border-gray-100">{item.lembaga?.nama || '-'}</td>}
+                                            {!isMobile && <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.yayasan || '-'}</td>}
                                             {!isMobile && <>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.kelas || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.jenis_kelamin || '-'}</td>
-                                                {moneyFields.map(f => (
-                                                    <React.Fragment key={f}>
-                                                        <td className="px-3 py-3 align-middle select-none text-right font-mono text-[11px] whitespace-nowrap">{formatRupiah(item[f])}</td>
-                                                        {f === 'syahriyah' && expandSyahriyahCols && BULAN_NAMES.map((_, bi) => {
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100 text-center font-medium">{item.kelas || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100 text-center">{item.jenis_kelamin || '-'}</td>
+                                                {tagihanList.map(t => (
+                                                    <React.Fragment key={t.key}>
+                                                        <td className={`px-3 py-3 align-middle select-none text-right font-mono text-[11px] whitespace-nowrap border-b border-gray-100 ${!item[t.key] && item[t.key] !== 0 ? 'text-gray-400' : 'text-gray-700 font-semibold'}`}>
+                                                            {item[t.key] !== undefined && item[t.key] !== null ? formatRupiah(item[t.key]) : '-'}
+                                                        </td>
+                                                        {t.key === 'syahriyah' && expandSyahriyahCols && BULAN_NAMES.map((_, bi) => {
                                                             const bulanData = item.syahriyah_bulan?.[bi];
                                                             const isLunas = bulanData?.lunas;
                                                             return (
-                                                                <td key={`syh-${bi}`} className={`px-2 py-3 align-middle text-center text-[10px] font-medium whitespace-nowrap ${isLunas ? 'text-green-600' : 'text-red-500'}`}>
+                                                                <td key={`syh-${bi}`} className={`px-2 py-3 align-middle text-center text-[10px] font-medium whitespace-nowrap border-b border-gray-100 bg-white bg-opacity-40 ${isLunas ? 'text-green-600' : 'text-red-500'}`}>
                                                                     {bulanData ? (isLunas ? '✓' : formatRupiah(bulanData.sisa)) : '-'}
                                                                 </td>
                                                             );
                                                         })}
                                                     </React.Fragment>
                                                 ))}
-                                                <td className="px-3 py-3 align-middle select-none" title={item.alamat || ''}>
+                                                <td className="px-3 py-3 align-middle select-none border-b border-gray-100" title={item.alamat || ''}>
                                                     <div className="max-w-[150px] truncate">{item.alamat || '-'}</div>
                                                 </td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.ttl || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.agama || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.no_hp || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.tahun_masuk || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.ayah || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.ibu || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.kerja_ayah || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap">{item.kerja_ibu || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.ttl || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.agama || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.no_hp || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.tahun_masuk || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.ayah || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.ibu || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.kerja_ayah || '-'}</td>
+                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.kerja_ibu || '-'}</td>
                                             </>}
-                                            <td className="px-3 py-3 align-middle select-none text-[11px] whitespace-nowrap">{renderStatusBullet(item.status)}</td>
-                                            <td className="px-3 py-3 align-middle text-center select-none whitespace-nowrap">
-                                                <button onClick={() => openModal('edit', item)} className="text-green-700 hover:text-green-900 mr-2"><i className="fas fa-edit"></i></button>
-                                                <button onClick={() => handleDelete(item)} className="text-red-600 hover:text-red-800"><i className="fas fa-trash-alt"></i></button>
+                                            <td className="px-3 py-3 align-middle select-none text-[11px] whitespace-nowrap border-b border-gray-100 text-center">{renderStatusBullet(item.status)}</td>
+                                            <td className="px-3 py-3 align-middle text-center select-none whitespace-nowrap border-b border-gray-100">
+                                                <button onClick={() => openModal('edit', item)} className="text-green-700 hover:text-green-900 mr-2 bg-green-50 p-1.5 rounded-md hover:bg-green-100 transition"><i className="fas fa-edit"></i></button>
+                                                <button onClick={() => handleDelete(item)} className="text-red-600 hover:text-red-800 bg-red-50 p-1.5 rounded-md hover:bg-red-100 transition"><i className="fas fa-trash-alt"></i></button>
                                             </td>
                                         </tr>
                                         {isMobile && expandedRows.has(idx) && (
                                             <tr className="bg-white">
                                                 <td colSpan={5} className="p-3 border border-t-0 border-gray-300 text-[11px] text-gray-700">
-                                                    <div className="grid grid-cols-2 gap-1">
+                                                    <div className="grid grid-cols-2 gap-1 border border-gray-100 p-2 bg-gray-50 rounded-lg">
                                                         <div><strong>NIS:</strong> {item.nis || '-'}</div>
                                                         <div><strong>Lembaga:</strong> {item.lembaga?.nama || '-'}</div>
                                                         <div><strong>Kelas:</strong> {item.kelas}</div>
-                                                        {moneyFields.map(f => (
-                                                            <div key={f}><strong>{moneyLabels[f]}:</strong> {formatRupiah(item[f])}</div>
+                                                        {tagihanList.map(t => (
+                                                            <div key={t.key}><strong>{t.label}:</strong> {formatRupiah(item[t.key])}</div>
                                                         ))}
-                                                        <div className="col-span-2"><strong>Alamat:</strong> {item.alamat || '-'}</div>
+                                                        <div className="col-span-2 mt-1 pt-1 border-t border-gray-200"><strong>Alamat:</strong> {item.alamat || '-'}</div>
                                                         <div><strong>TTL:</strong> {item.ttl || '-'}</div>
                                                         <div><strong>Jenis Kelamin:</strong> {item.jenis_kelamin || '-'}</div>
                                                         <div><strong>Agama:</strong> {item.agama || '-'}</div>
                                                         <div><strong>No HP:</strong> {item.no_hp || '-'}</div>
                                                         <div><strong>Tahun Masuk:</strong> {item.tahun_masuk || '-'}</div>
-                                                        <div><strong>Ayah:</strong> {item.ayah || '-'}</div>
+                                                        <div className="col-span-2 mt-1 pt-1 border-t border-gray-200"><strong>Ayah:</strong> {item.ayah || '-'}</div>
                                                         <div><strong>Ibu:</strong> {item.ibu || '-'}</div>
                                                         <div><strong>Kerja Ayah:</strong> {item.kerja_ayah || '-'}</div>
                                                         <div><strong>Kerja Ibu:</strong> {item.kerja_ibu || '-'}</div>
-                                                        <div><strong>Yayasan:</strong> {item.yayasan || '-'}</div>
+                                                        <div className="col-span-2 mt-1 pt-1 border-t border-gray-200 text-xs"><strong>Yayasan:</strong> {item.yayasan || '-'}</div>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -466,128 +487,161 @@ function DataInduk() {
 
                     {/* Pagination Footer */}
                     {!loading && data.length > 0 && (
-                        <Pagination
-                            currentPage={currentPage}
-                            totalPages={totalPages}
-                            onPageChange={setCurrentPage}
-                            totalItems={data.length}
-                            itemsPerPage={itemsPerPage}
-                            onLimitChange={(limit) => { setItemsPerPage(limit); setCurrentPage(1); }}
-                        />
+                        <div className="border-t border-gray-200">
+                            <Pagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                onPageChange={setCurrentPage}
+                                totalItems={data.length}
+                                itemsPerPage={itemsPerPage}
+                                onLimitChange={(limit) => { setItemsPerPage(limit); setCurrentPage(1); }}
+                            />
+                        </div>
                     )}
                 </div>
 
                 {/* Bulk Action Floating Bar */}
                 {selectedIds.size > 0 && (
-                    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-4 z-50 animate-slide-up">
+                    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-4 z-50 animate-slide-up border border-gray-700">
                         <span className="text-sm font-medium">{selectedIds.size} dipilih</span>
                         <div className="w-px h-6 bg-gray-600"></div>
-                        <button onClick={() => handleBulkStatus('AKTIF')} className="text-xs bg-green-600 hover:bg-green-700 px-3 py-1.5 rounded-lg transition"><i className="fas fa-check mr-1"></i>Set Aktif</button>
-                        <button onClick={() => handleBulkStatus('TIDAK AKTIF')} className="text-xs bg-amber-600 hover:bg-amber-700 px-3 py-1.5 rounded-lg transition"><i className="fas fa-ban mr-1"></i>Set Nonaktif</button>
-                        <button onClick={handleBulkDelete} className="text-xs bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg transition"><i className="fas fa-trash mr-1"></i>Hapus</button>
-                        <button onClick={() => setSelectedIds(new Set())} className="text-xs text-gray-300 hover:text-white transition"><i className="fas fa-times mr-1"></i>Batal</button>
+                        <button onClick={() => handleBulkStatus('AKTIF')} className="text-xs bg-green-600 hover:bg-green-500 px-3 py-1.5 rounded-lg transition font-medium"><i className="fas fa-check mr-1.5"></i>Set Aktif</button>
+                        <button onClick={() => handleBulkStatus('TIDAK AKTIF')} className="text-xs bg-amber-600 hover:bg-amber-500 px-3 py-1.5 rounded-lg transition font-medium"><i className="fas fa-ban mr-1.5"></i>Set Nonaktif</button>
+                        <button onClick={handleBulkDelete} className="text-xs bg-red-600 hover:bg-red-500 px-3 py-1.5 rounded-lg transition font-medium"><i className="fas fa-trash mr-1.5"></i>Hapus</button>
+                        <div className="w-px h-6 bg-gray-600 mx-1"></div>
+                        <button onClick={() => setSelectedIds(new Set())} className="text-xs text-gray-300 hover:text-white transition font-medium bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-lg"><i className="fas fa-times mr-1.5"></i>Batal</button>
                     </div>
                 )}
             </section>
 
             {/* Modal */}
             <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} maxWidth="max-w-4xl">
-                <div className="p-6 relative">
-                    <button onClick={() => setModalOpen(false)} className="absolute top-3 right-3 text-gray-600 hover:text-gray-900 focus:outline-none">
-                        <i className="fas fa-times fa-lg"></i>
-                    </button>
-                    <h3 className="text-lg font-semibold text-[#1f2937] mb-4 select-none">{modalMode === 'add' ? 'Tambah Data Santri' : 'Ubah Data Santri'}</h3>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                             <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Lembaga</label>
-                                <select name="lembaga_id" defaultValue={editItem?.lembaga_id || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400">
-                                    <option value="" disabled>Pilih Lembaga</option>
-                                    {lembagas.map(l => (
-                                        <option key={l.id} value={l.id}>{l.nama}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Nama</label>
-                                <input type="text" name="nama" defaultValue={editItem?.nama || ''} required className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Kelas</label>
-                                <input type="text" name="kelas" defaultValue={editItem?.kelas || ''} required className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div className="md:col-span-3">
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Alamat</label>
-                                <textarea name="alamat" rows={2} defaultValue={editItem?.alamat || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400"></textarea>
-                            </div>
-                            {moneyFields.map(f => (
-                                <div key={f}>
-                                    <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">{moneyLabels[f]}</label>
-                                    <input type="number" name={f} defaultValue={editItem?.[f] || 0} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
+                <div className="relative bg-white rounded-xl shadow-xl overflow-hidden">
+                    <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                        <h3 className="text-lg font-bold text-gray-800 select-none">
+                            <i className={`fas flex-shrink-0 mr-2 text-green-600 ${modalMode === 'add' ? 'fa-user-plus' : 'fa-user-edit'}`}></i>
+                            {modalMode === 'add' ? 'Tambah Data Santri' : 'Ubah Data Santri'}
+                        </h3>
+                        <button onClick={() => setModalOpen(false)} className="text-gray-400 hover:text-gray-600 focus:outline-none w-8 h-8 rounded-full hover:bg-gray-200 flex items-center justify-center transition">
+                            <i className="fas fa-times"></i>
+                        </button>
+                    </div>
+                    
+                    <form onSubmit={handleSubmit} className="p-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-4">
+                            {/* Kiri - Data Utama */}
+                            <div className="space-y-4 md:col-span-1">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-green-700 border-b pb-1">Identitas & Akademik</h4>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Nama Lengkap*</label>
+                                    <input type="text" name="nama" defaultValue={editItem?.nama || ''} required className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
                                 </div>
-                            ))}
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">NIS</label>
-                                <input type="text" name="nis" defaultValue={editItem?.nis || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Lembaga*</label>
+                                    <select name="lembaga_id" defaultValue={editItem?.lembaga_id || ''} required className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow bg-gray-50">
+                                        <option value="" disabled>Pilih Lembaga</option>
+                                        {lembagas.map(l => (
+                                            <option key={l.id} value={l.id}>{l.nama}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Kelas*</label>
+                                    <input type="text" name="kelas" defaultValue={editItem?.kelas || ''} required className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">NIS</label>
+                                    <input type="text" name="nis" defaultValue={editItem?.nis || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Status Santri</label>
+                                    <select name="status" defaultValue={editItem?.status || 'AKTIF'} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow">
+                                        <option value="AKTIF">Aktif</option>
+                                        <option value="TIDAK AKTIF">Tidak Aktif</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Yayasan</label>
+                                    <select name="yayasan" defaultValue={editItem?.yayasan || 'Simbangkulon'} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow">
+                                        <option value="Simbangkulon">Simbangkulon</option>
+                                        <option value="Non-Simbangkulon">Non-Simbangkulon</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">TTL</label>
-                                <input type="text" name="ttl" defaultValue={editItem?.ttl || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
+
+                            {/* Tengah - Data Diri */}
+                            <div className="space-y-4 md:col-span-1">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-green-700 border-b pb-1">Data Diri & Keluarga</h4>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Tempat, Tanggal Lahir</label>
+                                    <input type="text" name="ttl" defaultValue={editItem?.ttl || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Jenis Kelamin</label>
+                                    <select name="jenis_kelamin" defaultValue={editItem?.jenis_kelamin || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow bg-gray-50">
+                                        <option value="">-</option>
+                                        <option value="Laki-laki">Laki-laki</option>
+                                        <option value="Perempuan">Perempuan</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">No HP</label>
+                                    <input type="text" name="no_hp" defaultValue={editItem?.no_hp || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                </div>
+                                <div>
+                                    <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Alamat</label>
+                                    <textarea name="alamat" rows={2} defaultValue={editItem?.alamat || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow"></textarea>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Nama Ayah</label>
+                                        <input type="text" name="ayah" defaultValue={editItem?.ayah || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                    </div>
+                                    <div>
+                                        <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Nama Ibu</label>
+                                        <input type="text" name="ibu" defaultValue={editItem?.ibu || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                    </div>
+                                    <div>
+                                        <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Kerja Ayah</label>
+                                        <input type="text" name="kerja_ayah" defaultValue={editItem?.kerja_ayah || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                    </div>
+                                    <div>
+                                        <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Kerja Ibu</label>
+                                        <input type="text" name="kerja_ibu" defaultValue={editItem?.kerja_ibu || ''} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                    </div>
+                                </div>
                             </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Jenis Kelamin</label>
-                                <select name="jenis_kelamin" defaultValue={editItem?.jenis_kelamin || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400">
-                                    <option value="">-</option>
-                                    <option value="Laki-laki">Laki-laki</option>
-                                    <option value="Perempuan">Perempuan</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Agama</label>
-                                <input type="text" name="agama" defaultValue={editItem?.agama || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">No HP</label>
-                                <input type="text" name="no_hp" defaultValue={editItem?.no_hp || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Tahun Masuk</label>
-                                <input type="text" name="tahun_masuk" defaultValue={editItem?.tahun_masuk || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Ayah</label>
-                                <input type="text" name="ayah" defaultValue={editItem?.ayah || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Ibu</label>
-                                <input type="text" name="ibu" defaultValue={editItem?.ibu || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Kerja Ayah</label>
-                                <input type="text" name="kerja_ayah" defaultValue={editItem?.kerja_ayah || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Kerja Ibu</label>
-                                <input type="text" name="kerja_ibu" defaultValue={editItem?.kerja_ibu || ''} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400" />
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Yayasan</label>
-                                <select name="yayasan" defaultValue={editItem?.yayasan || 'Simbangkulon'} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400">
-                                    <option value="Simbangkulon">Simbangkulon</option>
-                                    <option value="Non-Simbangkulon">Non-Simbangkulon</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-[#1f2937] text-[13px] mb-1 select-none">Status</label>
-                                <select name="status" defaultValue={editItem?.status || 'AKTIF'} className="w-full rounded-md border border-[#d1d5db] px-3 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-green-400">
-                                    <option value="AKTIF">Aktif</option>
-                                    <option value="TIDAK AKTIF">Tidak Aktif</option>
-                                </select>
+
+                            {/* Kanan - Tunggakan Legacy */}
+                            <div className="space-y-4 md:col-span-1">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-green-700 border-b pb-1">Tunggakan Utama (Aktif)</h4>
+                                <div className="bg-orange-50/50 p-3 rounded-lg border border-orange-100 mb-2">
+                                    <p className="text-[10px] text-orange-800 leading-tight">
+                                        <i className="fas fa-info-circle mr-1"></i>Hanya form tunggakan lawas yang didukung via formulir ini. Tunggakan custom diperbarui via menu <strong>Pengaturan</strong>.
+                                    </p>
+                                </div>
+                                <div className="space-y-3">
+                                    {tagihanList.filter(t => !t.is_custom).length === 0 && (
+                                        <p className="text-xs text-gray-500 italic text-center py-4">Semua tunggakan kini menggunakan sistem dinamis.</p>
+                                    )}
+                                    {tagihanList.filter(t => !t.is_custom).map(t => (
+                                        <div key={t.key}>
+                                            <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">{t.label}</label>
+                                            <div className="relative">
+                                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 text-sm">Rp</div>
+                                                <input type="number" name={t.key} defaultValue={editItem?.[t.key] || 0} className="w-full rounded-md border border-gray-300 pl-8 pr-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         </div>
-                        <div className="flex justify-end gap-3 mt-4">
-                            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded border border-green-600 text-green-700 hover:bg-green-100 focus:outline-none focus:ring-2 focus:ring-green-400">Batal</button>
-                            <button type="submit" className="px-4 py-2 rounded bg-green-700 text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-400">Simpan</button>
+
+                        <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-gray-200">
+                            <button type="button" onClick={() => setModalOpen(false)} className="px-5 py-2 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-200 transition-colors">Batal</button>
+                            <button type="submit" className="px-5 py-2 rounded-lg bg-green-600 text-white font-medium hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 shadow-sm transition-colors flex items-center">
+                                <i className="fas fa-save mr-2"></i>Simpan Data
+                            </button>
                         </div>
                     </form>
                 </div>

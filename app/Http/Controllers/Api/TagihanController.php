@@ -21,13 +21,16 @@ class TagihanController extends Controller
         foreach ($customSettings as $cs) {
             $label = $cs->label ?? $cs->key;
             
+            $jsonExtract = "CAST(JSON_UNQUOTE(JSON_EXTRACT(santris.custom_tagihans, '$.\"{$cs->key}\"')) AS UNSIGNED)";
+            
             if ($cs->has_custom_nominal) {
                 $wisuda = $cs->nominal_wisudawan ?? 0;
                 $nonWisuda = $cs->nominal_non_wisudawan ?? 0;
-                $targetSql = "IF(santris.kelas = '3', {$wisuda}, {$nonWisuda})";
+                $baseTargetSql = "IF(santris.kelas = '3', {$wisuda}, {$nonWisuda})";
+                $targetSql = "COALESCE({$jsonExtract}, {$baseTargetSql})";
             } else {
                 $nominal = $cs->nominal ?? 0;
-                $targetSql = "{$nominal}";
+                $targetSql = "COALESCE({$jsonExtract}, {$nominal})";
             }
             
             $paidSql = "(SELECT COALESCE(SUM(ti.nominal), 0) FROM transaksi_items ti INNER JOIN transaksis t ON t.id = ti.transaksi_id WHERE t.santri_id = santris.id AND ti.nama LIKE '{$label}%')";
@@ -118,7 +121,13 @@ class TagihanController extends Controller
                     ->where('transaksi_items.nama', 'LIKE', $label . '%')
                     ->sum('transaksi_items.nominal');
                 
-                if ($setting->has_custom_nominal) {
+                $override = is_array($santri->custom_tagihans) && isset($santri->custom_tagihans[$setting->key]) 
+                            ? (int) $santri->custom_tagihans[$setting->key] 
+                            : null;
+                
+                if ($override !== null) {
+                    $target = $override;
+                } else if ($setting->has_custom_nominal) {
                     $target = ($santri->kelas == '3') ? ($setting->nominal_wisudawan ?? 0) : ($setting->nominal_non_wisudawan ?? 0);
                 } else {
                     $target = $setting->nominal ?? 0;
@@ -211,13 +220,16 @@ class TagihanController extends Controller
             } else {
                 // For custom setting, we must sum GREATEST(0, Target - Paid) for all active santri
                 
+                $jsonExtract = "CAST(JSON_UNQUOTE(JSON_EXTRACT(santris.custom_tagihans, '$.\"{$setting->key}\"')) AS UNSIGNED)";
+                
                 if ($setting->has_custom_nominal) {
                     $wisuda = $setting->nominal_wisudawan ?? 0;
                     $nonWisuda = $setting->nominal_non_wisudawan ?? 0;
-                    $targetSql = "IF(santris.kelas = '3', {$wisuda}, {$nonWisuda})";
+                    $baseTargetSql = "IF(santris.kelas = '3', {$wisuda}, {$nonWisuda})";
+                    $targetSql = "COALESCE({$jsonExtract}, {$baseTargetSql})";
                 } else {
                     $nominal = $setting->nominal ?? 0;
-                    $targetSql = "{$nominal}";
+                    $targetSql = "COALESCE({$jsonExtract}, {$nominal})";
                 }
                 $paidSql = "(SELECT COALESCE(SUM(ti.nominal), 0) FROM transaksi_items ti INNER JOIN transaksis t ON t.id = ti.transaksi_id WHERE t.santri_id = santris.id AND ti.nama LIKE '{$label}%')";
                 

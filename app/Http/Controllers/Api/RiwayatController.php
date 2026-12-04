@@ -13,6 +13,11 @@ class RiwayatController extends Controller
     public function index(Request $request)
     {
         $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
+        
+        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        if ($tahunAjaranId) {
+            $query->where('tahun_ajaran_id', $tahunAjaranId);
+        }
 
         if ($request->filled('search')) {
             $query->whereHas('santri', function ($q) use ($request) {

@@ -14,7 +14,7 @@ class Santri extends Model
         'nis', 'ttl', 'jenis_kelamin', 'agama',
         'no_hp', 'tahun_masuk', 'ayah', 'ibu',
         'kerja_ayah', 'kerja_ibu',
-        'yayasan', 'status',
+        'yayasan', 'status', 'custom_tagihans',
     ];
 
     public function lembaga()
@@ -30,6 +30,7 @@ class Santri extends Model
         'study_tour' => 'integer',
         'sekolah' => 'integer',
         'kartu_santri' => 'integer',
+        'custom_tagihans' => 'array',
     ];
 
     public function tahunAjaran()

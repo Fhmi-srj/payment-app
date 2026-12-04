@@ -136,7 +136,18 @@ function Kasir() {
                     setCardValues(v => ({ ...v, [cardKey]: getTagihan(cardKey).toLocaleString('id-ID') }));
                 } else {
                     const pk = parts[0];
-                    const perBulan = (tagihanSettings[pk] && tagihanSettings[pk].nominal) ? Number(tagihanSettings[pk].nominal) : (pk === 'syahriyah' ? 200000 : 0);
+                    const setting = tagihanSettings[pk];
+                    let perBulan;
+                    if (pk === 'syahriyah' && selectedSantri?.syahriyah_nominal_per_bulan) {
+                        // Use the API-calculated nominal (already based on yayasan)
+                        perBulan = selectedSantri.syahriyah_nominal_per_bulan;
+                    } else if (setting?.is_split_by_yayasan && selectedSantri) {
+                        perBulan = (selectedSantri.yayasan?.toLowerCase() === 'simbangkulon')
+                            ? (setting.nominal_simbang || 0)
+                            : (setting.nominal_non_simbang || 0);
+                    } else {
+                        perBulan = (setting?.nominal) ? Number(setting.nominal) : (pk === 'syahriyah' ? 200000 : 0);
+                    }
                     setCardValues(v => ({ ...v, [cardKey]: perBulan.toLocaleString('id-ID') }));
                 }
             }
@@ -171,6 +182,68 @@ function Kasir() {
     const summaryItems = getSummaryItems();
     const total = summaryItems.reduce((s, i) => s + i.nominal, 0);
 
+    // Local print server config
+    const PRINT_SERVER_URL = 'http://localhost:9100/print';
+    const [lastReceipt, setLastReceipt] = useState(null);
+    const [printServerOnline, setPrintServerOnline] = useState(null);
+    const [printerReady, setPrinterReady] = useState(null);
+    const [printerError, setPrinterError] = useState(null);
+
+    // Check print server status on mount
+    useEffect(() => {
+        const checkPrintServer = async () => {
+            try {
+                const res = await fetch('http://localhost:9100/status', { method: 'GET' });
+                if (res.ok) {
+                    const json = await res.json().catch(() => ({}));
+                    setPrintServerOnline(true);
+                    setPrinterReady(json.printer_ready ?? true);
+                    setPrinterError(json.printer_error ?? null);
+                } else {
+                    setPrintServerOnline(false);
+                    setPrinterReady(false);
+                    setPrinterError(null);
+                }
+            } catch {
+                setPrintServerOnline(false);
+                setPrinterReady(false);
+                setPrinterError(null);
+            }
+        };
+        checkPrintServer();
+        const interval = setInterval(checkPrintServer, 30000); // cek tiap 30 detik
+        return () => clearInterval(interval);
+    }, []);
+
+    const printToLocalServer = async (receiptData) => {
+        try {
+            const res = await fetch(PRINT_SERVER_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(receiptData),
+            });
+            const json = await res.json();
+            return { success: Boolean(json.success), message: json.message || null };
+        } catch (e) {
+            console.warn('Local print server tidak tersedia:', e.message);
+            return { success: false, message: null };
+        }
+    };
+
+    const reprintLastReceipt = async () => {
+        if (!lastReceipt) {
+            Swal.fire({ title: 'Tidak Ada Struk', text: 'Belum ada transaksi untuk dicetak ulang.', icon: 'info', confirmButtonColor: '#16a34a' });
+            return;
+        }
+        const printResult = await printToLocalServer(lastReceipt);
+        if (printResult.success) {
+            Swal.fire({ title: 'Cetak Ulang Berhasil', text: 'Struk berhasil dicetak ulang.', icon: 'success', confirmButtonColor: '#16a34a', timer: 2000, showConfirmButton: false });
+        } else {
+            const detail = printResult.message || 'Print server lokal tidak tersedia.<br><small>Pastikan <b>start-print-server.bat</b> sudah dijalankan.</small>';
+            Swal.fire({ title: 'Gagal Cetak', html: detail, icon: 'error', confirmButtonColor: '#16a34a' });
+        }
+    };
+
     const submitTransaction = async () => {
         if (!selectedSantri) {
             Swal.fire({ title: 'Pilih Santri', text: 'Pilih nama santri terlebih dahulu.', icon: 'warning', confirmButtonColor: '#16a34a', confirmButtonText: 'OK' });
@@ -189,6 +262,23 @@ function Kasir() {
             });
             const json = await res.json();
             if (json.success) {
+                // Simpan receipt data untuk cetak ulang
+                const receiptData = json.receipt_data;
+                setLastReceipt(receiptData);
+
+                // Cetak ke local print server
+                let printStatus = '';
+                if (receiptData) {
+                    const printResult = await printToLocalServer(receiptData);
+                    if (printResult.success) {
+                        printStatus = '<p class="text-sm text-green-600 mt-3"><i class="fas fa-check-circle mr-1"></i>Struk berhasil dicetak!</p>';
+                    } else if (printResult.message) {
+                        printStatus = `<p class="text-sm text-red-600 mt-3"><i class="fas fa-exclamation-triangle mr-1"></i>${printResult.message}</p>`;
+                    } else {
+                        printStatus = '<p class="text-sm text-orange-500 mt-3"><i class="fas fa-exclamation-triangle mr-1"></i>Print server tidak tersedia. Gunakan tombol "Cetak Ulang" nanti.</p>';
+                    }
+                }
+
                 Swal.fire({
                     title: '<i class="fas fa-check-circle text-green-500"></i> Transaksi Berhasil!',
                     html: `<div class="text-left p-4 bg-gray-50 rounded-lg mt-3">
@@ -196,8 +286,25 @@ function Kasir() {
                         <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Lembaga:</span><span class="font-semibold">${selectedSantri.lembaga?.nama || '-'}</span></div>
                         <div class="flex justify-between py-2 border-b"><span class="text-gray-600">Metode:</span><span class="font-semibold">${metode}</span></div>
                         <div class="flex justify-between py-2 text-lg"><span class="text-gray-600 font-semibold">Total:</span><span class="font-bold text-green-600">${formatIDR(total)}</span></div>
-                    </div><p class="text-sm text-gray-500 mt-3"><i class="fas fa-print mr-1"></i>Struk sedang dicetak otomatis...</p>`,
-                    icon: 'success', confirmButtonColor: '#16a34a', confirmButtonText: '<i class="fas fa-check mr-1"></i> Selesai'
+                    </div>${printStatus}`,
+                    icon: 'success',
+                    confirmButtonColor: '#16a34a',
+                    confirmButtonText: '<i class="fas fa-check mr-1"></i> Selesai',
+                    showDenyButton: true,
+                    denyButtonText: '<i class="fas fa-print mr-1"></i> Cetak Ulang',
+                    denyButtonColor: '#2563eb',
+                }).then(async (result) => {
+                    if (result.isDenied && receiptData) {
+                        const reprintResult = await printToLocalServer(receiptData);
+                        if (!reprintResult.success) {
+                            Swal.fire({
+                                title: 'Gagal Cetak Ulang',
+                                text: reprintResult.message || 'Print server lokal tidak tersedia.',
+                                icon: 'error',
+                                confirmButtonColor: '#16a34a',
+                            });
+                        }
+                    }
                 });
                 clearSelection();
             } else {
@@ -247,7 +354,18 @@ function Kasir() {
 
     const renderMonthCard = (produkKey, monthIdx) => {
         const noSantri = !selectedSantri;
-        const perBulan = (tagihanSettings[produkKey] && tagihanSettings[produkKey].nominal) ? Number(tagihanSettings[produkKey].nominal) : (produkKey === 'syahriyah' ? 200000 : 0);
+        const setting = tagihanSettings[produkKey];
+        let perBulan;
+        if (produkKey === 'syahriyah' && selectedSantri?.syahriyah_nominal_per_bulan) {
+            // Use the API-calculated nominal (already based on yayasan)
+            perBulan = selectedSantri.syahriyah_nominal_per_bulan;
+        } else if (setting?.is_split_by_yayasan && selectedSantri) {
+            perBulan = (selectedSantri.yayasan?.toLowerCase() === 'simbangkulon')
+                ? (setting.nominal_simbang || 0)
+                : (setting.nominal_non_simbang || 0);
+        } else {
+            perBulan = (setting?.nominal) ? Number(setting.nominal) : (produkKey === 'syahriyah' ? 200000 : 0);
+        }
         
         // Check if this specific month is paid from API data
         const bulanData = selectedSantri?.syahriyah_bulan?.[monthIdx];
@@ -405,6 +523,34 @@ function Kasir() {
                                 className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors">
                                 <i className="fas fa-check-circle mr-2"></i>Selesaikan Transaksi
                             </button>
+                            {lastReceipt && (
+                                <button type="button" onClick={reprintLastReceipt}
+                                    className="w-full py-2 bg-blue-500 text-white rounded-lg text-sm font-medium hover:bg-blue-600 transition-colors">
+                                    <i className="fas fa-print mr-2"></i>Cetak Ulang Struk Terakhir
+                                </button>
+                            )}
+                            <div className="flex flex-col items-center justify-center gap-1 text-xs text-gray-500">
+                                <div className="flex items-center justify-center gap-2" title={printerError || ''}>
+                                    <span className={`inline-block w-2 h-2 rounded-full ${
+                                        printServerOnline === true
+                                            ? (printerReady === false ? 'bg-amber-500' : 'bg-green-500')
+                                            : printServerOnline === false
+                                                ? 'bg-red-400'
+                                                : 'bg-gray-300'
+                                    }`}></span>
+                                    <span>
+                                        Print Server:{' '}
+                                        {printServerOnline === true
+                                            ? (printerReady === false ? 'Online (Printer Bermasalah)' : 'Online')
+                                            : printServerOnline === false
+                                                ? 'Offline'
+                                                : 'Mengecek...'}
+                                    </span>
+                                </div>
+                                {printServerOnline === true && printerReady === false && printerError && (
+                                    <span className="text-[11px] text-amber-600 text-center leading-tight">{printerError}</span>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>

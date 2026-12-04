@@ -35,6 +35,11 @@ export const authFetch = async (url, options = {}) => {
         headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const tahunAjaranId = localStorage.getItem('selected_tahun_ajaran_id');
+    if (tahunAjaranId) {
+        headers['X-Tahun-Ajaran'] = tahunAjaranId;
+    }
+
     // Add Content-Type for JSON body (but not for FormData)
     if (options.body && !(options.body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';

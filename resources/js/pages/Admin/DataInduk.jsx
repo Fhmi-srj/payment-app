@@ -110,12 +110,43 @@ function DataInduk() {
 
     const openModal = (mode, item = null) => {
         setModalMode(mode);
-        const initData = { lembaga_id: lembagas[0]?.id || '', nama: '', kelas: '', alamat: '', nis: '', ttl: '', jenis_kelamin: '', agama: '', no_hp: '', tahun_masuk: '', ayah: '', ibu: '', kerja_ayah: '', kerja_ibu: '', yayasan: 'Simbangkulon', status: 'AKTIF' };
+        const formItem = item ? { ...item } : { lembaga_id: lembagas[0]?.id || '', nama: '', kelas: '', alamat: '', nis: '', ttl: '', jenis_kelamin: '', no_hp: '', tahun_masuk: '', ayah: '', ibu: '', kerja_ayah: '', kerja_ibu: '', yayasan: 'Simbangkulon', status: 'AKTIF' };
         
-        // Setup legacy tagihan default 0
-        tagihanList.filter(t => !t.is_custom).forEach(t => { initData[t.key] = 0; });
+        // Setup tagihan default or load override
+        tagihanList.forEach(t => {
+            const setting = tagihanSettings[t.key];
+            if (item) {
+                // Edit Mode: if custom, use custom_tagihans override if available, else derive default from settings
+                if (t.is_custom) {
+                    if (item.custom_tagihans && item.custom_tagihans[t.key] !== undefined) {
+                        formItem[t.key] = item.custom_tagihans[t.key];
+                    } else if (setting) {
+                        if (setting.has_custom_nominal) {
+                            formItem[t.key] = item.kelas == '3' ? (setting.nominal_wisudawan || 0) : (setting.nominal_non_wisudawan || 0);
+                        } else {
+                            formItem[t.key] = setting.nominal || 0;
+                        }
+                    } else {
+                        formItem[t.key] = 0;
+                    }
+                }
+            } else {
+                // Add Mode: derive all defaults from settings
+                if (setting) {
+                    if (t.key === 'syahriyah') {
+                        formItem[t.key] = (setting.nominal || 0) * 12;
+                    } else if (setting.has_custom_nominal) {
+                        formItem[t.key] = setting.nominal_non_wisudawan || setting.nominal_wisudawan || 0;
+                    } else {
+                        formItem[t.key] = setting.nominal || 0;
+                    }
+                } else {
+                    formItem[t.key] = 0;
+                }
+            }
+        });
         
-        setEditItem(item || initData);
+        setEditItem(formItem);
         setModalOpen(true);
     };
 
@@ -124,9 +155,9 @@ function DataInduk() {
         const fd = new FormData(e.target);
         const body = {};
         
-        const legacyKeys = tagihanList.filter(t => !t.is_custom).map(t => t.key);
+        const tagihanKeys = tagihanList.map(t => t.key);
         for (const [k, v] of fd.entries()) {
-            body[k] = legacyKeys.includes(k) ? (+v || 0) : v;
+            body[k] = tagihanKeys.includes(k) ? (+v || 0) : v;
         }
         
         try {
@@ -287,7 +318,7 @@ function DataInduk() {
                                                 <i className="fas fa-filter filter-icon text-[#15803d] cursor-pointer ml-1" onClick={(e) => { e.stopPropagation(); setShowYayasanFilter(!showYayasanFilter); setShowLembagaFilter(false); setShowStatusFilter(false); setShowKelasFilter(false); setShowJkFilter(false); }}></i>
                                                 {showYayasanFilter && (
                                                     <div className="absolute bg-white min-w-[150px] shadow-lg p-2 z-50 rounded-md border border-[#d1d5db]" onClick={e => e.stopPropagation()}>
-                                                        {[{ label: 'Semua', value: '' }, { label: 'Simbangkulon', value: 'Simbangkulon' }, { label: 'Non-Simbangkulon', value: 'Non-Simbangkulon' }].map(opt => (
+                                                        {[{ label: 'Semua', value: '' }, { label: 'Simbangkulon', value: 'Simbangkulon' }, { label: 'Non Simbangkulon', value: 'Non Simbangkulon' }].map(opt => (
                                                             <label key={opt.value} className="flex items-center gap-2 cursor-pointer mb-1">
                                                                 <input type="radio" name="filter-yayasan" value={opt.value} checked={filterYayasan === opt.value}
                                                                     onChange={() => { setFilterYayasan(opt.value); setShowYayasanFilter(false); }} />
@@ -367,7 +398,6 @@ function DataInduk() {
                                         ))}
                                         <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => handleSort('alamat')}><div className="flex items-center"><span>Alamat</span><i className={`${sortIcon('alamat')} text-green-700 ml-1`}></i></div></th>
                                         <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => handleSort('ttl')}><div className="flex items-center"><span>TTL</span><i className={`${sortIcon('ttl')} text-green-700 ml-1`}></i></div></th>
-                                        <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => handleSort('agama')}><div className="flex items-center"><span>Agama</span><i className={`${sortIcon('agama')} text-green-700 ml-1`}></i></div></th>
                                         <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => handleSort('no_hp')}><div className="flex items-center"><span>No HP</span><i className={`${sortIcon('no_hp')} text-green-700 ml-1`}></i></div></th>
                                         <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => handleSort('tahun_masuk')}><div className="flex items-center"><span>Tahun Masuk</span><i className={`${sortIcon('tahun_masuk')} text-green-700 ml-1`}></i></div></th>
                                         <th className="sortable select-none cursor-pointer px-3 py-3 whitespace-nowrap" onClick={() => handleSort('ayah')}><div className="flex items-center"><span>Ayah</span><i className={`${sortIcon('ayah')} text-green-700 ml-1`}></i></div></th>
@@ -440,7 +470,6 @@ function DataInduk() {
                                                     <div className="max-w-[150px] truncate">{item.alamat || '-'}</div>
                                                 </td>
                                                 <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.ttl || '-'}</td>
-                                                <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.agama || '-'}</td>
                                                 <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.no_hp || '-'}</td>
                                                 <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.tahun_masuk || '-'}</td>
                                                 <td className="px-3 py-3 align-middle select-none whitespace-nowrap border-b border-gray-100">{item.ayah || '-'}</td>
@@ -467,7 +496,6 @@ function DataInduk() {
                                                         <div className="col-span-2 mt-1 pt-1 border-t border-gray-200"><strong>Alamat:</strong> {item.alamat || '-'}</div>
                                                         <div><strong>TTL:</strong> {item.ttl || '-'}</div>
                                                         <div><strong>Jenis Kelamin:</strong> {item.jenis_kelamin || '-'}</div>
-                                                        <div><strong>Agama:</strong> {item.agama || '-'}</div>
                                                         <div><strong>No HP:</strong> {item.no_hp || '-'}</div>
                                                         <div><strong>Tahun Masuk:</strong> {item.tahun_masuk || '-'}</div>
                                                         <div className="col-span-2 mt-1 pt-1 border-t border-gray-200"><strong>Ayah:</strong> {item.ayah || '-'}</div>
@@ -564,7 +592,7 @@ function DataInduk() {
                                     <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">Yayasan</label>
                                     <select name="yayasan" defaultValue={editItem?.yayasan || 'Simbangkulon'} className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow">
                                         <option value="Simbangkulon">Simbangkulon</option>
-                                        <option value="Non-Simbangkulon">Non-Simbangkulon</option>
+                                        <option value="Non Simbangkulon">Non Simbangkulon</option>
                                     </select>
                                 </div>
                             </div>
@@ -612,24 +640,29 @@ function DataInduk() {
                                 </div>
                             </div>
 
-                            {/* Kanan - Tunggakan Legacy */}
+                            {/* Kanan - Tunggakan */}
                             <div className="space-y-4 md:col-span-1">
                                 <h4 className="text-xs font-bold uppercase tracking-wider text-green-700 border-b pb-1">Tunggakan Utama (Aktif)</h4>
-                                <div className="bg-orange-50/50 p-3 rounded-lg border border-orange-100 mb-2">
-                                    <p className="text-[10px] text-orange-800 leading-tight">
-                                        <i className="fas fa-info-circle mr-1"></i>Hanya form tunggakan lawas yang didukung via formulir ini. Tunggakan custom diperbarui via menu <strong>Pengaturan</strong>.
-                                    </p>
-                                </div>
                                 <div className="space-y-3">
-                                    {tagihanList.filter(t => !t.is_custom).length === 0 && (
-                                        <p className="text-xs text-gray-500 italic text-center py-4">Semua tunggakan kini menggunakan sistem dinamis.</p>
+                                    {tagihanList.length === 0 && (
+                                        <p className="text-xs text-gray-500 italic text-center py-4">Belum ada tagihan.</p>
                                     )}
-                                    {tagihanList.filter(t => !t.is_custom).map(t => (
+                                    {tagihanList.map(t => (
                                         <div key={t.key}>
-                                            <label className="block font-semibold text-gray-700 text-xs mb-1 select-none">{t.label}</label>
+                                            <div className="flex justify-between items-center mb-1">
+                                                <label className="block font-semibold text-gray-700 text-xs select-none">
+                                                    {t.label} 
+                                                    {t.is_custom && <span className="ml-1 text-[9px] bg-green-100 text-green-700 px-1 py-[1px] rounded" title="Akan tersimpan sebagai Override khusus santri ini">Custom</span>}
+                                                </label>
+                                            </div>
                                             <div className="relative">
                                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 text-sm">Rp</div>
-                                                <input type="number" name={t.key} defaultValue={editItem?.[t.key] || 0} className="w-full rounded-md border border-gray-300 pl-8 pr-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow" />
+                                                <input 
+                                                    type="number" 
+                                                    name={t.key} 
+                                                    defaultValue={editItem?.[t.key] || 0} 
+                                                    className="w-full rounded-md border border-gray-300 pl-8 pr-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-shadow bg-white" 
+                                                />
                                             </div>
                                         </div>
                                     ))}

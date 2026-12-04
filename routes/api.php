@@ -40,6 +40,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'update']);
     Route::delete('tahun-ajaran/{tahunAjaran}', [TahunAjaranController::class, 'destroy']);
     Route::post('tahun-ajaran/{tahunAjaran}/set-active', [TahunAjaranController::class, 'setActive']);
+    Route::post('tahun-ajaran/{tahunAjaran}/migrate-santri', [TahunAjaranController::class, 'migrateSantri']);
 
     // Santri (Data Induk)
     Route::post('santri/bulk-tagihan', [SantriController::class, 'bulkUpdateTagihan']);

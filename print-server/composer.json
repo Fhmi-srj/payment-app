@@ -1,0 +1,7 @@
+{
+    "name": "pondok/print-server",
+    "description": "Local Print Server untuk cetak struk pembayaran ke printer POS58",
+    "require": {
+        "mike42/escpos-php": "^3.0"
+    }
+}

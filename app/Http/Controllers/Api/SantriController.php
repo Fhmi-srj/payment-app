@@ -18,6 +18,11 @@ class SantriController extends Controller
     {
         $query = Santri::with('lembaga');
 
+        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        if ($tahunAjaranId) {
+            $query->where('tahun_ajaran_id', $tahunAjaranId);
+        }
+
         if ($request->filled('search')) {
             $query->where('nama', 'like', '%' . $request->search . '%');
         }
@@ -57,11 +62,12 @@ class SantriController extends Controller
         
         // Include syahriyah monthly detail if requested
         $paidMap = [];
-        $nominalPerBulan = 200000;
+        $syahriyahSetting = null;
+        $defaultNominalPerBulan = 200000;
         
         if ($request->filled('include_syahriyah_detail')) {
             $syahriyahSetting = $settings->firstWhere('key', 'syahriyah');
-            $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 400000;
+            $defaultNominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 400000;
 
             if ($santriIds->isNotEmpty()) {
                 $paidMonths = DB::table('transaksi_items')
@@ -99,10 +105,26 @@ class SantriController extends Controller
             }
         }
 
-        $santris = $santris->map(function ($s) use ($paidMap, $nominalPerBulan, $request, $customSettings, $customPaidMap) {
+        $santris = $santris->map(function ($s) use ($paidMap, $syahriyahSetting, $defaultNominalPerBulan, $request, $customSettings, $customPaidMap) {
             $arr = $s->toArray();
             
             if ($request->filled('include_syahriyah_detail')) {
+                // Determine nominal per bulan based on yayasan and tahun_ajaran_id
+                if ($syahriyahSetting && $syahriyahSetting->is_split_by_yayasan) {
+                    $isSimbang = (strtolower(trim($s->yayasan ?? '')) === 'simbangkulon');
+                    if ($s->tahun_ajaran_id < 3) {
+                        // 2025/2026 or older: always use base rate (400.000)
+                        $nominalPerBulan = $syahriyahSetting->nominal_simbang ?? 400000;
+                    } else {
+                        // 2026/2027 or newer: apply split rate
+                        $nominalPerBulan = $isSimbang
+                            ? ($syahriyahSetting->nominal_simbang ?? 400000)
+                            : ($syahriyahSetting->nominal_non_simbang ?? 460000);
+                    }
+                } else {
+                    $nominalPerBulan = $defaultNominalPerBulan;
+                }
+
                 $paid = $paidMap[$s->id] ?? [];
                 $bulanDetail = [];
                 for ($m = 0; $m < 12; $m++) {
@@ -163,11 +185,25 @@ class SantriController extends Controller
             'ibu' => 'nullable|string|max:255',
             'kerja_ayah' => 'nullable|string|max:255',
             'kerja_ibu' => 'nullable|string|max:255',
-            'yayasan' => 'nullable|in:Simbangkulon,Non-Simbangkulon',
+            'yayasan' => 'nullable|in:Simbangkulon,Non Simbangkulon',
             'status' => 'nullable|in:AKTIF,TIDAK AKTIF',
         ]);
 
-        $santri = Santri::create($request->all());
+        $data = $request->all();
+        $data['tahun_ajaran_id'] = $request->header('X-Tahun-Ajaran') ?: \App\Models\TahunAjaran::where('is_active', true)->value('id');
+
+        $customKeys = TagihanSetting::where('is_custom', true)->pluck('key')->toArray();
+        $custom_tagihans = [];
+        foreach($customKeys as $ck) {
+            if ($request->has($ck)) {
+                $custom_tagihans[$ck] = intval($request->input($ck));
+            }
+        }
+        if (!empty($custom_tagihans)) {
+            $data['custom_tagihans'] = $custom_tagihans;
+        }
+
+        $santri = Santri::create($data);
 
         ActivityLog::log('created', "Menambahkan santri: {$santri->nama}", $santri, null, $santri->toArray());
 
@@ -210,12 +246,27 @@ class SantriController extends Controller
             'ibu' => 'nullable|string|max:255',
             'kerja_ayah' => 'nullable|string|max:255',
             'kerja_ibu' => 'nullable|string|max:255',
-            'yayasan' => 'nullable|in:Simbangkulon,Non-Simbangkulon',
+            'yayasan' => 'nullable|in:Simbangkulon,Non Simbangkulon',
             'status' => 'nullable|in:AKTIF,TIDAK AKTIF',
         ]);
 
+        $data = $request->all();
+        $customKeys = TagihanSetting::where('is_custom', true)->pluck('key')->toArray();
+        $custom_tagihans = is_array($santri->custom_tagihans) ? $santri->custom_tagihans : [];
+        $hasCustomUpdate = false;
+        
+        foreach($customKeys as $ck) {
+            if ($request->has($ck)) {
+                $custom_tagihans[$ck] = intval($request->input($ck));
+                $hasCustomUpdate = true;
+            }
+        }
+        if ($hasCustomUpdate) {
+            $data['custom_tagihans'] = $custom_tagihans;
+        }
+
         $oldValues = $santri->toArray();
-        $santri->update($request->all());
+        $santri->update($data);
 
         ActivityLog::log('updated', "Mengupdate santri: {$santri->nama}", $santri, $oldValues, $santri->fresh()->toArray());
 
@@ -301,6 +352,26 @@ class SantriController extends Controller
                             ->update(['haflah' => DB::raw("GREATEST(0, $nominalNonWisudawan - $subquery)")]);
                         $updatedCount += $count;
                     }
+                } else if ($aktif && ($data['is_split_by_yayasan'] ?? false)) {
+                    $nomSimbang = intval($data['nominal_simbang'] ?? 0);
+                    $nomNonSimbang = intval($data['nominal_non_simbang'] ?? 0);
+                    
+                    if ($key === 'syahriyah') {
+                        $nomSimbang *= 12;
+                        $nomNonSimbang *= 12;
+                    }
+                    
+                    if ($nomSimbang >= 0) {
+                        $count = Santri::where('status', 'AKTIF')->where('yayasan', 'Simbangkulon')
+                            ->update([$key => DB::raw("GREATEST(0, $nomSimbang - $subquery)")]);
+                        $updatedCount += $count;
+                    }
+                    if ($nomNonSimbang >= 0) {
+                        $count = Santri::where('status', 'AKTIF')->where(function($q) {
+                            $q->whereNull('yayasan')->orWhere('yayasan', '!=', 'Simbangkulon');
+                        })->update([$key => DB::raw("GREATEST(0, $nomNonSimbang - $subquery)")]);
+                        $updatedCount += $count;
+                    }
                 } else if ($aktif && $nominal >= 0) {
                     $nominalToSet = ($key === 'syahriyah') ? $nominal * 12 : $nominal;
                     $count = Santri::where('status', 'AKTIF')
@@ -326,43 +397,129 @@ class SantriController extends Controller
 
         $file = $request->file('file');
         $spreadsheet = IOFactory::load($file->getPathname());
-        $sheet = $spreadsheet->getActiveSheet();
-        $rows = $sheet->toArray();
+        $settings = \App\Models\TagihanSetting::where('aktif', true)->get()->keyBy('key');
 
-        // Skip header row
         $imported = 0;
-        for ($i = 1; $i < count($rows); $i++) {
-            $row = $rows[$i];
-            if (empty($row[1])) continue; // Skip empty nama
 
-            $lembagaName = $row[0] ?? 'MTS';
-            $lembaga = \App\Models\Lembaga::where('nama', $lembagaName)->first();
-            
-            Santri::create([
-                'lembaga_id'   => $lembaga ? $lembaga->id : null,
-                'nama'         => $row[1],
-                'kelas'        => $row[2] ?? null,
-                'alamat'       => $row[3] ?? null,
-                'daftar_ulang' => intval($row[4] ?? 0),
-                'syahriyah'    => intval($row[5] ?? 0),
-                'haflah'       => intval($row[6] ?? 0),
-                'seragam'      => intval($row[7] ?? 0),
-                'study_tour'   => intval($row[8] ?? 0),
-                'sekolah'      => intval($row[9] ?? 0),
-                'kartu_santri' => intval($row[10] ?? 0),
-                'nis'          => $row[11] ?? null,
-                'ttl'          => $row[12] ?? null,
-                'jenis_kelamin'=> $row[13] ?? null,
-                'agama'        => $row[14] ?? null,
-                'no_hp'        => $row[15] ?? null,
-                'tahun_masuk'  => $row[16] ?? null,
-                'ayah'         => $row[17] ?? null,
-                'ibu'          => $row[18] ?? null,
-                'kerja_ayah'   => $row[19] ?? null,
-                'kerja_ibu'    => $row[20] ?? null,
-                'status'       => $row[21] ?? 'AKTIF',
-            ]);
-            $imported++;
+        foreach ($spreadsheet->getAllSheets() as $sheet) {
+            $rows = $sheet->toArray();
+
+            // Cari baris header (yang mengandung kolom 'Nama')
+            $headerRow = null;
+            $headerIndex = -1;
+            foreach ($rows as $index => $row) {
+                foreach ($row as $cell) {
+                    if (is_string($cell) && strtolower(trim($cell)) === 'nama') {
+                        $headerRow = $row;
+                        $headerIndex = $index;
+                        break 2;
+                    }
+                }
+            }
+
+            if (!$headerRow) continue; // Lanjut ke sheet berikutnya jika tidak ada kolom header
+
+            $colMap = [];
+            foreach ($headerRow as $idx => $colName) {
+                if (is_string($colName) && trim($colName) !== '') {
+                    $colMap[strtolower(trim($colName))] = $idx;
+                }
+            }
+
+            $getValue = function($row, array $possibleHeaders) use ($colMap) {
+                foreach ($possibleHeaders as $header) {
+                    if (isset($colMap[$header]) && isset($row[$colMap[$header]])) {
+                        return $row[$colMap[$header]];
+                    }
+                }
+                return null;
+            };
+
+            for ($i = $headerIndex + 1; $i < count($rows); $i++) {
+                $row = $rows[$i];
+                
+                $nama = $getValue($row, ['nama']);
+                if (empty(trim($nama))) continue;
+                
+                $lembagaName = $getValue($row, ['lembaga']) ?: 'MTS';
+                $lembaga = \App\Models\Lembaga::where('nama', $lembagaName)->first();
+                
+                $alamat = $getValue($row, ['alamat']);
+                if (!$alamat) {
+                    $parts = [];
+                    if ($kel = $getValue($row, ['kelurahan'])) $parts[] = $kel;
+                    if ($kec = $getValue($row, ['kecamatan'])) $parts[] = $kec;
+                    if ($kota = $getValue($row, ['kota/kab', 'kota', 'kabupaten'])) $parts[] = $kota;
+                    if ($prov = $getValue($row, ['provinsi'])) $parts[] = $prov;
+                    $alamat = implode(', ', $parts);
+                }
+
+                $statusRaw = (string)$getValue($row, ['status']);
+                $status = trim(strtoupper($statusRaw)) === 'TIDAK AKTIF' ? 'TIDAK AKTIF' : 'AKTIF';
+                $kelas = (string)$getValue($row, ['kelas']);
+
+                $yayasan = $getValue($row, ['yayasan', 'status mukim']) ?: 'Simbangkulon';
+                
+                $tagihanDefaults = [];
+                $legacyKeys = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'sekolah', 'kartu_santri'];
+                foreach ($legacyKeys as $k) {
+                    $valFromExcel = $getValue($row, [str_replace('_', ' ', $k)]);
+                    // Jika ada nilai dari file Excel, pakai nilai tersebut (asalkan dia > 0). Jika kosong, ambil dari setting full.
+                    if ($valFromExcel !== null && $valFromExcel !== '' && is_numeric($valFromExcel) && $valFromExcel > 0) {
+                        $tagihanDefaults[$k] = intval($valFromExcel);
+                    } else {
+                        $s = $settings->get($k);
+                        if ($s) {
+                            $baseNominal = 0;
+                            if ($s->is_split_by_yayasan) {
+                                $baseNominal = (strtolower(trim($yayasan)) === 'simbangkulon') ? ($s->nominal_simbang ?? 0) : ($s->nominal_non_simbang ?? 0);
+                            } else if ($s->has_custom_nominal) {
+                                $baseNominal = ($kelas == '3') ? ($s->nominal_wisudawan ?? 0) : ($s->nominal_non_wisudawan ?? 0);
+                            } else {
+                                $baseNominal = $s->nominal ?? 0;
+                            }
+                            
+                            if ($k === 'syahriyah') {
+                                $tagihanDefaults[$k] = $baseNominal * 12;
+                            } else {
+                                $tagihanDefaults[$k] = $baseNominal;
+                            }
+                        } else {
+                            $tagihanDefaults[$k] = 0;
+                        }
+                    }
+                }
+
+                $tahunAjaranId = $request->header('X-Tahun-Ajaran') ?: \App\Models\TahunAjaran::where('is_active', true)->value('id');
+
+                Santri::create([
+                    'tahun_ajaran_id'=> $tahunAjaranId,
+                    'lembaga_id'   => $lembaga ? $lembaga->id : null,
+                    'nama'         => $nama,
+                    'kelas'        => $kelas ?: null,
+                    'alamat'       => $alamat ?: null,
+                    'yayasan'      => in_array(strtolower(trim($yayasan)), ['non-simbangkulon', 'non simbangkulon']) ? 'Non Simbangkulon' : 'Simbangkulon',
+                    'daftar_ulang' => $tagihanDefaults['daftar_ulang'],
+                    'syahriyah'    => $tagihanDefaults['syahriyah'],
+                    'haflah'       => $tagihanDefaults['haflah'],
+                    'seragam'      => $tagihanDefaults['seragam'],
+                    'study_tour'   => $tagihanDefaults['study_tour'],
+                    'sekolah'      => $tagihanDefaults['sekolah'],
+                    'kartu_santri' => $tagihanDefaults['kartu_santri'],
+                    'nis'          => $getValue($row, ['nis', 'nisn']),
+                    'ttl'          => $getValue($row, ['ttl', 'tempat tanggal lahir']),
+                    'jenis_kelamin'=> $getValue($row, ['jenis kelamin', 'jk']),
+                    'agama'        => $getValue($row, ['agama']),
+                    'no_hp'        => $getValue($row, ['no hp', 'no hp wali']),
+                    'tahun_masuk'  => $getValue($row, ['tahun masuk']),
+                    'ayah'         => $getValue($row, ['ayah', 'nama ayah']),
+                    'ibu'          => $getValue($row, ['ibu', 'nama ibu']),
+                    'kerja_ayah'   => $getValue($row, ['kerja ayah', 'pekerjaan ayah']),
+                    'kerja_ibu'    => $getValue($row, ['kerja ibu', 'pekerjaan ibu']),
+                    'status'       => $status,
+                ]);
+                $imported++;
+            }
         }
 
         ActivityLog::log('imported', "Mengimport {$imported} data santri dari Excel");

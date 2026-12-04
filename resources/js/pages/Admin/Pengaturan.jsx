@@ -75,6 +75,50 @@ function TahunAjaranTab() {
         } catch (e) { Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal mengaktifkan' }); }
     };
 
+    const handleMigrate = async (targetId, targetNama) => {
+        const options = {};
+        tahunAjarans.forEach(t => {
+            if (t.id !== targetId) options[t.id] = t.nama;
+        });
+
+        if (Object.keys(options).length === 0) {
+            Swal.fire({ icon: 'info', text: 'Tidak ada tahun ajaran lain untuk ditarik datanya.' });
+            return;
+        }
+
+        const { value: sourceId } = await Swal.fire({
+            title: `Tarik & Naik Kelaskan Santri ke ${targetNama}`,
+            text: 'Santri (Kelas 1 & 2) dari tahun ajaran sumber akan disalin ke tahun ini dan otomatis dinaikkelaskan. Tagihannya juga direset dari awal.',
+            input: 'select',
+            inputOptions: options,
+            inputPlaceholder: 'Pilih Tahun Ajaran Sumber...',
+            showCancelButton: true,
+            confirmButtonColor: '#3b82f6',
+            confirmButtonText: '<i class="fas fa-file-import"></i> Mulai Tarik Data',
+            inputValidator: (value) => {
+                if (!value) return 'Anda harus memilih tahun ajaran sumber!'
+            }
+        });
+
+        if (sourceId) {
+            Swal.fire({ title: 'Memproses...', text: 'Tunggu sebentar ya.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                const res = await authFetch(`${API_BASE}/tahun-ajaran/${targetId}/migrate-santri`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ from_tahun_ajaran_id: sourceId })
+                });
+                const json = await res.json();
+                if (json.success) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: json.message });
+                    fetchAll();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: json.message });
+                }
+            } catch (e) { Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal memigrasi data' }); }
+        }
+    };
+
     const handleDelete = async (id) => {
         const { isConfirmed } = await Swal.fire({
             title: 'Hapus Tahun Ajaran?', text: 'Data terkait tetap tersimpan.',
@@ -127,6 +171,9 @@ function TahunAjaranTab() {
                             </div>
                         </div>
                         <div className="flex gap-2">
+                            <button onClick={() => handleMigrate(ta.id, ta.nama)} className="px-3 py-1.5 bg-blue-100 text-blue-700 text-xs rounded-lg hover:bg-blue-200" title="Tarik Data & Naik Kelas">
+                                <i className="fas fa-file-import mr-1"></i>Tarik Data
+                            </button>
                             {!ta.is_active && (
                                 <>
                                     <button onClick={() => handleSetActive(ta.id)} className="px-3 py-1.5 bg-green-100 text-green-700 text-xs rounded-lg hover:bg-green-200" title="Aktifkan">
@@ -221,7 +268,10 @@ function JenisTagihan() {
         has_custom_nominal: false,
         nominal: 0,
         nominal_wisudawan: 0,
-        nominal_non_wisudawan: 0
+        nominal_non_wisudawan: 0,
+        is_split_by_yayasan: false,
+        nominal_simbang: 0,
+        nominal_non_simbang: 0
     });
 
     const loadSettings = async () => {
@@ -307,7 +357,10 @@ function JenisTagihan() {
                 has_custom_nominal: item.has_custom_nominal || false,
                 nominal: item.nominal || 0,
                 nominal_wisudawan: item.nominal_wisudawan || 0,
-                nominal_non_wisudawan: item.nominal_non_wisudawan || 0
+                nominal_non_wisudawan: item.nominal_non_wisudawan || 0,
+                is_split_by_yayasan: item.is_split_by_yayasan || false,
+                nominal_simbang: item.nominal_simbang || 0,
+                nominal_non_simbang: item.nominal_non_simbang || 0
             });
             setFormModal({ open: true, mode, id: item.id });
         } else {
@@ -317,7 +370,10 @@ function JenisTagihan() {
                 has_custom_nominal: false,
                 nominal: 0,
                 nominal_wisudawan: 0,
-                nominal_non_wisudawan: 0
+                nominal_non_wisudawan: 0,
+                is_split_by_yayasan: false,
+                nominal_simbang: 0,
+                nominal_non_simbang: 0
             });
             setFormModal({ open: true, mode, id: null });
         }
@@ -406,7 +462,32 @@ function JenisTagihan() {
                                 </label>
                             </div>
                             <div>
-                                {item.has_custom_nominal ? (
+                                {item.is_split_by_yayasan ? (
+                                    <div className="grid grid-cols-1 gap-2">
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-600 mb-1">Nominal Simbang (Rp)</label>
+                                            <input 
+                                                type="number" 
+                                                value={setting.nominal_simbang || ''} 
+                                                onChange={(e) => handleChange(item.key, 'nominal_simbang', e.target.value)}
+                                                disabled={!setting.aktif}
+                                                className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif ? 'bg-gray-100' : 'bg-white'}`}
+                                                placeholder="Contoh nominal simbang"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-600 mb-1">Nominal Non-Simbang (Rp)</label>
+                                            <input 
+                                                type="number" 
+                                                value={setting.nominal_non_simbang || ''} 
+                                                onChange={(e) => handleChange(item.key, 'nominal_non_simbang', e.target.value)}
+                                                disabled={!setting.aktif}
+                                                className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif ? 'bg-gray-100' : 'bg-white'}`}
+                                                placeholder="Contoh nominal non-simbang"
+                                            />
+                                        </div>
+                                    </div>
+                                ) : item.has_custom_nominal ? (
                                     <div className="grid grid-cols-1 gap-2">
                                         <div>
                                             <label className="block text-xs font-medium text-gray-600 mb-1">Nominal Wisudawan (Kelas 3) (Rp)</label>
@@ -415,7 +496,7 @@ function JenisTagihan() {
                                                 value={setting.nominal_wisudawan || ''} 
                                                 onChange={(e) => handleChange(item.key, 'nominal_wisudawan', e.target.value)}
                                                 disabled={!setting.aktif}
-                                                className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif && 'bg-gray-100'}`}
+                                                className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif ? 'bg-gray-100' : 'bg-white'}`}
                                                 placeholder="Contoh haflah kelas 3"
                                             />
                                         </div>
@@ -426,7 +507,7 @@ function JenisTagihan() {
                                                 value={setting.nominal_non_wisudawan || ''} 
                                                 onChange={(e) => handleChange(item.key, 'nominal_non_wisudawan', e.target.value)}
                                                 disabled={!setting.aktif}
-                                                className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif && 'bg-gray-100'}`}
+                                                className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif ? 'bg-gray-100' : 'bg-white'}`}
                                                 placeholder="Contoh haflah kelas 1 & 2"
                                             />
                                         </div>
@@ -439,7 +520,7 @@ function JenisTagihan() {
                                             value={setting.nominal || ''} 
                                             onChange={(e) => handleChange(item.key, 'nominal', e.target.value)}
                                             disabled={!setting.aktif}
-                                            className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif && 'bg-gray-100'}`}
+                                            className={`w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${!setting.aktif ? 'bg-gray-100' : 'bg-white'}`}
                                             placeholder={`Contoh nominal ${item.label?.toLowerCase()}`}
                                         />
                                     </>

@@ -15,6 +15,11 @@ class KasirController extends Controller
     public function search(Request $request)
     {
         $query = Santri::where('status', 'AKTIF');
+        
+        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        if ($tahunAjaranId) {
+            $query->where('tahun_ajaran_id', $tahunAjaranId);
+        }
 
         if ($request->filled('q')) {
             $query->where('nama', 'like', '%' . $request->q . '%');
@@ -34,7 +39,22 @@ class KasirController extends Controller
     public function detail(Santri $santri)
     {
         $syahriyahSetting = TagihanSetting::where('key', 'syahriyah')->first();
-        $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 200000;
+        
+        // Determine nominal per bulan based on yayasan split and tahun_ajaran_id
+        if ($syahriyahSetting && $syahriyahSetting->is_split_by_yayasan) {
+            $isSimbang = (strtolower(trim($santri->yayasan ?? '')) === 'simbangkulon');
+            if ($santri->tahun_ajaran_id < 3) {
+                // 2025/2026 or older: always use base rate (400.000)
+                $nominalPerBulan = $syahriyahSetting->nominal_simbang ?? 400000;
+            } else {
+                // 2026/2027 or newer: apply split rate
+                $nominalPerBulan = $isSimbang
+                    ? ($syahriyahSetting->nominal_simbang ?? 400000)
+                    : ($syahriyahSetting->nominal_non_simbang ?? 460000);
+            }
+        } else {
+            $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 200000;
+        }
 
         // Get paid months
         $paidMonths = DB::table('transaksi_items')
@@ -121,6 +141,7 @@ class KasirController extends Controller
             // Create transaksi
             $transaksi = Transaksi::create([
                 'santri_id' => $santri->id,
+                'tahun_ajaran_id' => $santri->tahun_ajaran_id,
                 'user_id' => $request->user()->id,
                 'tanggal' => now(),
                 'total' => $total,
@@ -152,41 +173,36 @@ class KasirController extends Controller
 
             DB::commit();
 
-            // Create print job for automatic printing via print server
-            try {
-                $profil = TagihanSetting::where('key', 'profil_pondok')->first();
-                $profilData = $profil ? (is_string($profil->value) ? json_decode($profil->value, true) : $profil->value) : [];
+            // Build receipt data for local print server
+            $profil = TagihanSetting::where('key', 'profil_pondok')->first();
+            $profilData = $profil ? (is_string($profil->value) ? json_decode($profil->value, true) : $profil->value) : [];
 
-                PrintJob::create([
-                    'transaksi_id' => $transaksi->id,
-                    'receipt_data' => [
-                        'nama_pondok' => $profilData['nama_pondok'] ?? 'Pondok Pesantren Nurul Huda An-Najjah',
-                        'alamat' => $profilData['alamat'] ?? '',
-                        'telepon' => $profilData['telepon'] ?? '',
-                        'no_transaksi' => 'TRX-' . str_pad($transaksi->id, 6, '0', STR_PAD_LEFT),
-                        'tanggal' => now()->translatedFormat('d F Y'),
-                        'waktu' => now()->format('H:i'),
-                        'santri_nama' => $santri->nama,
-                        'santri_kelas' => $santri->kelas ?? '-',
-                        'santri_lembaga' => $santri->lembaga->nama ?? '-',
-                        'items' => collect($request->items)->map(fn($item) => [
-                            'label' => $item['nama'],
-                            'nominal' => $item['nominal'],
-                        ])->toArray(),
-                        'total' => $total,
-                        'metode' => $request->metode,
-                    ],
-                    'status' => 'pending',
-                ]);
-            } catch (\Exception $e) {
-                // Don't fail the transaction if print job creation fails
-                \Log::warning('Failed to create print job: ' . $e->getMessage());
-            }
+            $receiptData = [
+                'nama_pondok' => $profilData['nama_pondok'] ?? 'Pondok Pesantren Nurul Huda An-Najjah',
+                'alamat' => $profilData['alamat'] ?? '',
+                'telepon' => $profilData['telepon'] ?? '',
+                'no_transaksi' => 'TRX-' . str_pad($transaksi->id, 6, '0', STR_PAD_LEFT),
+                'tanggal' => now()->translatedFormat('d F Y'),
+                'waktu' => now()->format('H:i'),
+                'santri_nama' => $santri->nama,
+                'santri_kelas' => $santri->kelas ?? '-',
+                'santri_lembaga' => $santri->lembaga->nama ?? '-',
+                'items' => collect($request->items)->map(fn($item) => [
+                    'label' => $item['nama'],
+                    'nominal' => $item['nominal'],
+                ])->toArray(),
+                'total' => $total,
+                'metode' => $request->metode,
+            ];
+
+            // Print job creation removed because printing is now handled 
+            // directly by the frontend to the local print server (localhost:9100)
 
             return response()->json([
                 'success' => true,
                 'message' => 'Pembayaran berhasil disimpan',
                 'data' => $transaksi->load('items', 'santri'),
+                'receipt_data' => $receiptData,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();

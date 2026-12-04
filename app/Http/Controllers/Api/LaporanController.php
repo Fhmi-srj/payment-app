@@ -15,6 +15,11 @@ class LaporanController extends Controller
     {
         $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
 
+        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        if ($tahunAjaranId) {
+            $query->where('tahun_ajaran_id', $tahunAjaranId);
+        }
+
         // Filter lembaga
         if ($request->filled('lembaga')) {
             $query->whereHas('santri', fn($q) => $q->where('lembaga_id', $request->lembaga));
@@ -80,6 +85,7 @@ class LaporanController extends Controller
             ->join('transaksis', 'transaksi_items.transaksi_id', '=', 'transaksis.id')
             ->when($request->filled('dari_tanggal'), fn($q) => $q->whereDate('transaksis.tanggal', '>=', $request->dari_tanggal))
             ->when($request->filled('sampai_tanggal'), fn($q) => $q->whereDate('transaksis.tanggal', '<=', $request->sampai_tanggal))
+            ->when($tahunAjaranId, fn($q) => $q->where('transaksis.tahun_ajaran_id', $tahunAjaranId))
             ->where('transaksis.metode', '!=', 'Pemutihan')
             ->select('transaksi_items.nama', DB::raw('SUM(transaksi_items.nominal) as total'), DB::raw('COUNT(*) as jumlah'))
             ->groupBy('transaksi_items.nama')
@@ -100,6 +106,11 @@ class LaporanController extends Controller
     public function export(Request $request)
     {
         $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
+
+        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        if ($tahunAjaranId) {
+            $query->where('tahun_ajaran_id', $tahunAjaranId);
+        }
 
         if ($request->filled('lembaga')) {
             $query->whereHas('santri', fn($q) => $q->where('lembaga_id', $request->lembaga));

@@ -15,10 +15,21 @@ export function TahunAjaranProvider({ children }) {
             const json = await res.json();
             if (json.success) {
                 setTahunAjarans(json.data || []);
-                const active = (json.data || []).find(t => t.is_active);
-                if (active && !selectedId) {
+                const savedId = localStorage.getItem('selected_tahun_ajaran_id');
+                let active = null;
+                
+                if (savedId) {
+                    active = (json.data || []).find(t => t.id === parseInt(savedId));
+                }
+                
+                if (!active) {
+                    active = (json.data || []).find(t => t.is_active);
+                }
+
+                if (active) {
                     setActiveTahunAjaran(active);
                     setSelectedId(active.id);
+                    localStorage.setItem('selected_tahun_ajaran_id', active.id);
                 }
             }
         } catch (e) { console.error(e); }
@@ -29,8 +40,12 @@ export function TahunAjaranProvider({ children }) {
 
     const selectTahunAjaran = (id) => {
         setSelectedId(id);
+        localStorage.setItem('selected_tahun_ajaran_id', id);
         const found = tahunAjarans.find(t => t.id === parseInt(id));
         if (found) setActiveTahunAjaran(found);
+        
+        // Reload page to apply changes across the app immediately
+        window.location.reload();
     };
 
     return (

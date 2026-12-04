@@ -9,6 +9,7 @@ class TagihanSetting extends Model
     protected $fillable = [
         'key', 'label', 'icon', 'nominal', 'nominal_wisudawan', 'nominal_non_wisudawan',
         'aktif', 'is_custom', 'has_custom_nominal',
+        'is_split_by_yayasan', 'nominal_simbang', 'nominal_non_simbang',
     ];
 
     protected $casts = [
@@ -18,6 +19,9 @@ class TagihanSetting extends Model
         'aktif' => 'boolean',
         'is_custom' => 'boolean',
         'has_custom_nominal' => 'boolean',
+        'is_split_by_yayasan' => 'boolean',
+        'nominal_simbang' => 'integer',
+        'nominal_non_simbang' => 'integer',
     ];
 
     /**
@@ -38,6 +42,9 @@ class TagihanSetting extends Model
                 'aktif' => $s->aktif,
                 'is_custom' => $s->is_custom,
                 'has_custom_nominal' => $s->has_custom_nominal,
+                'is_split_by_yayasan' => $s->is_split_by_yayasan,
+                'nominal_simbang' => $s->nominal_simbang,
+                'nominal_non_simbang' => $s->nominal_non_simbang,
             ];
         }
         return $map;
@@ -60,6 +67,9 @@ class TagihanSetting extends Model
                 'aktif' => $s->aktif,
                 'is_custom' => $s->is_custom,
                 'has_custom_nominal' => $s->has_custom_nominal,
+                'is_split_by_yayasan' => $s->is_split_by_yayasan,
+                'nominal_simbang' => $s->nominal_simbang,
+                'nominal_non_simbang' => $s->nominal_non_simbang,
             ];
         });
     }

@@ -27,3 +27,18 @@ if ($cfDir) {
         Write-Host "[OK] Proses cloudflared annajah-app (PID $($p.ProcessId)) dihentikan." -ForegroundColor Green
     }
 }
+
+$printTask = Get-ScheduledTask -TaskName 'AnnajahPrintServer'
+if ($printTask) {
+    Stop-ScheduledTask -TaskName 'AnnajahPrintServer'
+    Unregister-ScheduledTask -TaskName 'AnnajahPrintServer' -Confirm:$false
+    Write-Host '[OK] Autostart task AnnajahPrintServer dihapus.' -ForegroundColor Green
+} else {
+    Write-Host '[!] Task AnnajahPrintServer memang tidak terdaftar.' -ForegroundColor Yellow
+}
+
+$printProcs = Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like '*print-server.php*' }
+foreach ($p in $printProcs) {
+    Stop-Process -Id $p.ProcessId -Force
+    Write-Host "[OK] Proses print-server (PID $($p.ProcessId)) dihentikan." -ForegroundColor Green
+}

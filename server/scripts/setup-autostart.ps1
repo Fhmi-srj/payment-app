@@ -1,7 +1,10 @@
 $ErrorActionPreference = 'Stop'
 
-$serverDir = Split-Path -Parent $PSScriptRoot
-$vbsPath   = Join-Path $serverDir 'annajah-tunnel.vbs'
+$serverDir    = Split-Path -Parent $PSScriptRoot
+$projectDir   = Split-Path -Parent $serverDir
+$vbsPath      = Join-Path $serverDir 'annajah-tunnel.vbs'
+$printVbsPath = Join-Path $serverDir 'print-server.vbs'
+$printScript  = Join-Path $projectDir 'print-server\print-server.php'
 
 if (-not (Test-Path $vbsPath)) {
     Write-Host "[X] $vbsPath tidak ditemukan." -ForegroundColor Red
@@ -48,3 +51,19 @@ Start-ScheduledTask -TaskName 'AnnajahCloudflareTunnel'
 Write-Host "[OK] Autostart task 'AnnajahCloudflareTunnel' dipasang untuk $env:USERDOMAIN\$env:USERNAME" -ForegroundColor Green
 Write-Host "[OK] Launcher : $vbsPath" -ForegroundColor Green
 Write-Host "[OK] Config   : $cfDir\config.yml" -ForegroundColor Green
+
+if ((Test-Path $printScript) -and (Test-Path $printVbsPath)) {
+    $existingPrint = Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like '*print-server.php*' }
+    foreach ($p in $existingPrint) {
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+
+    $printAction  = New-ScheduledTaskAction -Execute 'C:\Windows\System32\wscript.exe' -Argument "`"$printVbsPath`""
+    $printTrigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    Register-ScheduledTask -TaskName 'AnnajahPrintServer' -Action $printAction -Trigger $printTrigger -Settings $settings -Force | Out-Null
+    Start-ScheduledTask -TaskName 'AnnajahPrintServer'
+    Write-Host "[OK] Autostart task 'AnnajahPrintServer' dipasang (port 9100, printer POS58)" -ForegroundColor Green
+    Write-Host "[OK] Launcher : $printVbsPath" -ForegroundColor Green
+} else {
+    Write-Host '[!] print-server.php / print-server.vbs tidak ditemukan, autostart Print Server dilewati.' -ForegroundColor Yellow
+}

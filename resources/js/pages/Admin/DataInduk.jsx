@@ -200,8 +200,10 @@ function DataInduk() {
 
     const handleExport = () => {
         const token = localStorage.getItem('auth_token');
+        const taId = localStorage.getItem('selected_tahun_ajaran_id');
         const params = new URLSearchParams();
         params.append('token', token);
+        if (taId) params.append('tahun_ajaran_id', taId);
         if (search) params.append('search', search);
         if (filterLembaga) params.append('lembaga', filterLembaga);
         if (filterYayasan) params.append('yayasan', filterYayasan);
@@ -209,7 +211,7 @@ function DataInduk() {
         if (filterJenisKelamin) params.append('jenis_kelamin', filterJenisKelamin);
         if (filterStatus) params.append('status', filterStatus);
         if (sortCol) { params.append('sort_by', sortCol); params.append('sort_dir', sortDir); }
-        window.open(`${API_BASE}/santri/export?${params.toString()}`, '_blank');
+        window.open(`${API_BASE}/santri-export?${params.toString()}`, '_blank');
     };
 
     // Bulk Actions

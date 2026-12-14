@@ -18,7 +18,7 @@ class SantriController extends Controller
     {
         $query = Santri::with('lembaga');
 
-        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         if ($tahunAjaranId) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
         }
@@ -190,7 +190,7 @@ class SantriController extends Controller
         ]);
 
         $data = $request->all();
-        $data['tahun_ajaran_id'] = $request->header('X-Tahun-Ajaran') ?: \App\Models\TahunAjaran::where('is_active', true)->value('id');
+        $data['tahun_ajaran_id'] = $this->resolveTahunAjaranId($request);
 
         $customKeys = TagihanSetting::where('is_custom', true)->pluck('key')->toArray();
         $custom_tagihans = [];
@@ -291,8 +291,10 @@ class SantriController extends Controller
     public function bulkDelete(Request $request)
     {
         $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:santris,id']);
-        $count = Santri::whereIn('id', $request->ids)->count();
-        Santri::whereIn('id', $request->ids)->delete();
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
+        $query = Santri::whereIn('id', $request->ids)->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId));
+        $count = (clone $query)->count();
+        $query->delete();
 
         ActivityLog::log('deleted', "Menghapus {$count} santri secara bulk");
 
@@ -310,7 +312,10 @@ class SantriController extends Controller
             'status' => 'required|in:AKTIF,TIDAK AKTIF',
         ]);
 
-        $count = Santri::whereIn('id', $request->ids)->update(['status' => $request->status]);
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
+        $count = Santri::whereIn('id', $request->ids)
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+            ->update(['status' => $request->status]);
 
         ActivityLog::log('updated', "Mengubah status {$count} santri menjadi {$request->status} secara bulk");
 
@@ -326,6 +331,7 @@ class SantriController extends Controller
             'settings' => 'required|array'
         ]);
 
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         $updatedCount = 0;
         $legacyKeys = TagihanSetting::getLegacyKeys();
         
@@ -343,12 +349,16 @@ class SantriController extends Controller
                     $nominalNonWisudawan = intval($data['nominal_non_wisudawan'] ?? 0);
                     
                     if ($nominalWisudawan >= 0) {
-                        $count = Santri::where('status', 'AKTIF')->where('kelas', '3')
+                        $count = Santri::where('status', 'AKTIF')
+                            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+                            ->where('kelas', '3')
                             ->update(['haflah' => DB::raw("GREATEST(0, $nominalWisudawan - $subquery)")]);
                         $updatedCount += $count;
                     }
                     if ($nominalNonWisudawan >= 0) {
-                        $count = Santri::where('status', 'AKTIF')->whereIn('kelas', ['1', '2'])
+                        $count = Santri::where('status', 'AKTIF')
+                            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+                            ->whereIn('kelas', ['1', '2'])
                             ->update(['haflah' => DB::raw("GREATEST(0, $nominalNonWisudawan - $subquery)")]);
                         $updatedCount += $count;
                     }
@@ -362,19 +372,24 @@ class SantriController extends Controller
                     }
                     
                     if ($nomSimbang >= 0) {
-                        $count = Santri::where('status', 'AKTIF')->where('yayasan', 'Simbangkulon')
+                        $count = Santri::where('status', 'AKTIF')
+                            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+                            ->where('yayasan', 'Simbangkulon')
                             ->update([$key => DB::raw("GREATEST(0, $nomSimbang - $subquery)")]);
                         $updatedCount += $count;
                     }
                     if ($nomNonSimbang >= 0) {
-                        $count = Santri::where('status', 'AKTIF')->where(function($q) {
-                            $q->whereNull('yayasan')->orWhere('yayasan', '!=', 'Simbangkulon');
-                        })->update([$key => DB::raw("GREATEST(0, $nomNonSimbang - $subquery)")]);
+                        $count = Santri::where('status', 'AKTIF')
+                            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+                            ->where(function($q) {
+                                $q->whereNull('yayasan')->orWhere('yayasan', '!=', 'Simbangkulon');
+                            })->update([$key => DB::raw("GREATEST(0, $nomNonSimbang - $subquery)")]);
                         $updatedCount += $count;
                     }
                 } else if ($aktif && $nominal >= 0) {
                     $nominalToSet = ($key === 'syahriyah') ? $nominal * 12 : $nominal;
                     $count = Santri::where('status', 'AKTIF')
+                        ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
                         ->update([$key => DB::raw("GREATEST(0, $nominalToSet - $subquery)")]);
                     $updatedCount += $count;
                 }
@@ -490,7 +505,7 @@ class SantriController extends Controller
                     }
                 }
 
-                $tahunAjaranId = $request->header('X-Tahun-Ajaran') ?: \App\Models\TahunAjaran::where('is_active', true)->value('id');
+                $tahunAjaranId = $this->resolveTahunAjaranId($request);
 
                 Santri::create([
                     'tahun_ajaran_id'=> $tahunAjaranId,
@@ -533,13 +548,15 @@ class SantriController extends Controller
 
     public function export(Request $request)
     {
-        $query = Santri::query();
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
+        $query = Santri::query()
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId));
 
         if ($request->filled('search')) {
             $query->where('nama', 'like', '%' . $request->search . '%');
         }
         if ($request->filled('lembaga')) {
-            $query->where('lembaga', $request->lembaga);
+            $query->where('lembaga_id', $request->lembaga);
         }
         if ($request->filled('status')) {
             $query->where('status', $request->status);

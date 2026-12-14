@@ -127,7 +127,9 @@ function Riwayat() {
 
     const handleExport = () => {
         const token = localStorage.getItem('auth_token');
+        const taId = localStorage.getItem('selected_tahun_ajaran_id');
         const params = new URLSearchParams();
+        if (taId) params.append('tahun_ajaran_id', taId);
         if (filterLembaga) params.append('lembaga', filterLembaga);
         if (filterDari) params.append('dari_tanggal', filterDari);
         if (filterSampai) params.append('sampai_tanggal', filterSampai);

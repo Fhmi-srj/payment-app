@@ -14,7 +14,7 @@ class DashboardController extends Controller
     public function stats(Request $request)
     {
         $now = Carbon::now();
-        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
 
         // Santri counts
         $santriAktif = Santri::where('status', 'AKTIF')->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))->count();

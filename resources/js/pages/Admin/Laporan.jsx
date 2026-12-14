@@ -54,7 +54,9 @@ function Laporan() {
 
     const handleExport = () => {
         const token = localStorage.getItem('auth_token');
+        const taId = localStorage.getItem('selected_tahun_ajaran_id');
         const p = new URLSearchParams();
+        if (taId) p.append('tahun_ajaran_id', taId);
         if (filterLembaga) p.append('lembaga', filterLembaga);
         if (filterDari) p.append('dari_tanggal', filterDari);
         if (filterSampai) p.append('sampai_tanggal', filterSampai);

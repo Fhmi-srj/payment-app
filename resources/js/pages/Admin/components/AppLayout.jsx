@@ -38,6 +38,7 @@ function AppLayout() {
     const [dragY, setDragY] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const { user, logout } = useAuth();
+    const { loading: taLoading } = useTahunAjaran();
     const navigate = useNavigate();
     const location = useLocation();
     const dropdownRef = useRef(null);
@@ -276,7 +277,11 @@ function AppLayout() {
             {/* ====== MAIN CONTENT ====== */}
             <main className="flex-1 md:ml-[220px] overflow-y-auto p-4 pb-24 md:pb-4">
                 <div key={location.pathname} className="page-enter flex flex-col flex-1">
-                    <Outlet />
+                    {taLoading ? (
+                        <div className="p-8 text-center text-gray-500 text-sm">
+                            <i className="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>Memuat tahun ajaran...
+                        </div>
+                    ) : <Outlet />}
                 </div>
             </main>
 

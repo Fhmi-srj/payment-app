@@ -19,8 +19,10 @@ class WaliController extends Controller
             return response()->json(['success' => true, 'data' => []]);
         }
 
+        $tahunAjaranId = $this->resolveTahunAjaranId($request, true);
         $santris = Santri::with('lembaga')
             ->where('status', 'AKTIF')
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
             ->where('nama', 'like', '%' . $q . '%')
             ->select('id', 'nama', 'lembaga_id', 'kelas',
                 DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + sekolah + kartu_santri) as total_tagihan'))
@@ -49,8 +51,10 @@ class WaliController extends Controller
             'nama' => 'required|string|min:3',
         ]);
 
+        $tahunAjaranId = $this->resolveTahunAjaranId($request, true);
         $santris = Santri::with('lembaga')
             ->where('status', 'AKTIF')
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
             ->where('nama', 'like', '%' . $request->nama . '%')
             ->select('id', 'nama', 'lembaga_id', 'kelas',
                 DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + sekolah + kartu_santri) as total_tagihan'))

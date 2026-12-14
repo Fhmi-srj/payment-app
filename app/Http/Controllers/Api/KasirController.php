@@ -15,8 +15,8 @@ class KasirController extends Controller
     public function search(Request $request)
     {
         $query = Santri::where('status', 'AKTIF');
-        
-        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         if ($tahunAjaranId) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
         }

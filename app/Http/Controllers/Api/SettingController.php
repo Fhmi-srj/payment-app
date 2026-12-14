@@ -147,6 +147,7 @@ class SettingController extends Controller
 
         $legacyKeys = TagihanSetting::getLegacyKeys();
 
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         $updateMode = $request->update_mode ?? 'reset';
 
         DB::beginTransaction();
@@ -181,19 +182,27 @@ class SettingController extends Controller
 
                 if ($isChanged && in_array($key, $legacyKeys)) {
                     if ($updateMode === 'reset') {
-                        // Decrement total on parent transactions first
-                        $itemsToDelete = DB::table('transaksi_items')->where('nama', 'LIKE', $prefix . '%')->get();
-                        foreach ($itemsToDelete as $item) {
+                        // Decrement total on parent transactions first (scoped to current tahun_ajaran_id)
+                        $itemsToDelete = DB::table('transaksi_items')
+                            ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
+                            ->where('transaksi_items.nama', 'LIKE', $prefix . '%')
+                            ->when($tahunAjaranId, fn($q) => $q->where('transaksis.tahun_ajaran_id', $tahunAjaranId))
+                            ->select('transaksi_items.id', 'transaksi_items.transaksi_id', 'transaksi_items.nominal')
+                            ->get();
+                        if ($itemsToDelete->isNotEmpty()) {
+                            foreach ($itemsToDelete as $item) {
+                                DB::table('transaksis')
+                                    ->where('id', $item->transaksi_id)
+                                    ->decrement('total', $item->nominal);
+                            }
+
+                            DB::table('transaksi_items')->whereIn('id', $itemsToDelete->pluck('id'))->delete();
+
                             DB::table('transaksis')
-                                ->where('id', $item->transaksi_id)
-                                ->decrement('total', $item->nominal);
+                                ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+                                ->where('total', '<=', 0)
+                                ->delete();
                         }
-                        
-                        // Delete the specific items
-                        DB::table('transaksi_items')->where('nama', 'LIKE', $prefix . '%')->delete();
-                        
-                        // Delete any transactions that now have 0 or negative total
-                        DB::table('transaksis')->where('total', '<=', 0)->delete();
                     } elseif ($updateMode === 'keep') {
                         // Penyesuaian/Pemutihan Sistem
                         if ($settingRecord->has_custom_nominal) {
@@ -204,6 +213,7 @@ class SettingController extends Controller
                                     ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
                                     ->join('santris', 'santris.id', '=', 'transaksis.santri_id')
                                     ->where('transaksi_items.nama', 'LIKE', $prefix . '%')
+                                    ->when($tahunAjaranId, fn($q) => $q->where('transaksis.tahun_ajaran_id', $tahunAjaranId))
                                     ->select('transaksis.santri_id', 'santris.kelas', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
                                     ->groupBy('transaksis.santri_id', 'santris.kelas')
                                     ->having('total_paid', '>', 0)
@@ -216,6 +226,7 @@ class SettingController extends Controller
                                         $transaksiId = DB::table('transaksis')->insertGetId([
                                             'santri_id' => $ps->santri_id,
                                             'user_id' => auth()->id() ?? 1,
+                                            'tahun_ajaran_id' => $tahunAjaranId,
                                             'tanggal' => now(),
                                             'total' => $diff,
                                             'metode' => 'Pemutihan',
@@ -241,6 +252,7 @@ class SettingController extends Controller
                                     $paidMonths = DB::table('transaksi_items')
                                         ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
                                         ->where('transaksi_items.nama', 'LIKE', $prefix . '%')
+                                        ->when($tahunAjaranId, fn($q) => $q->where('transaksis.tahun_ajaran_id', $tahunAjaranId))
                                         ->whereNotNull('transaksi_items.bulan')
                                         ->select('transaksis.santri_id', 'transaksi_items.bulan', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
                                         ->groupBy('transaksis.santri_id', 'transaksi_items.bulan')
@@ -253,6 +265,7 @@ class SettingController extends Controller
                                         $transaksiId = DB::table('transaksis')->insertGetId([
                                             'santri_id' => $pm->santri_id,
                                             'user_id' => auth()->id() ?? 1,
+                                            'tahun_ajaran_id' => $tahunAjaranId,
                                             'tanggal' => now(),
                                             'total' => $diff,
                                             'metode' => 'Pemutihan',
@@ -274,6 +287,7 @@ class SettingController extends Controller
                                     $paidSantris = DB::table('transaksi_items')
                                         ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
                                         ->where('transaksi_items.nama', 'LIKE', $prefix . '%')
+                                        ->when($tahunAjaranId, fn($q) => $q->where('transaksis.tahun_ajaran_id', $tahunAjaranId))
                                         ->select('transaksis.santri_id', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
                                         ->groupBy('transaksis.santri_id')
                                         ->having('total_paid', '>', 0)
@@ -284,6 +298,7 @@ class SettingController extends Controller
                                         $transaksiId = DB::table('transaksis')->insertGetId([
                                             'santri_id' => $ps->santri_id,
                                             'user_id' => auth()->id() ?? 1,
+                                            'tahun_ajaran_id' => $tahunAjaranId,
                                             'tanggal' => now(),
                                             'total' => $diff,
                                             'metode' => 'Pemutihan',

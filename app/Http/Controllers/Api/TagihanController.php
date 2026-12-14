@@ -37,9 +37,11 @@ class TagihanController extends Controller
     public function index(Request $request)
     {
         $totalTagihanSql = $this->buildTotalTagihanSql();
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
 
         $query = Santri::with('lembaga')
             ->where('status', 'AKTIF')
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
             ->select('*', DB::raw("{$totalTagihanSql} as total_tagihan"));
 
         // Filter lembaga
@@ -174,9 +176,11 @@ class TagihanController extends Controller
         ]);
     }
 
-    public function summary()
+    public function summary(Request $request)
     {
-        $aktif = Santri::where('status', 'AKTIF');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
+        $aktif = Santri::where('status', 'AKTIF')
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId));
         $totalSantri = (clone $aktif)->count();
         
         $totalTagihanSql = $this->buildTotalTagihanSql();
@@ -206,6 +210,7 @@ class TagihanController extends Controller
                 
                 $result = DB::table('santris')
                     ->where('status', 'AKTIF')
+                    ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
                     ->whereRaw("{$fieldSisaSql} > 0")
                     ->selectRaw("SUM({$fieldSisaSql}) as total_sisa, COUNT(*) as jumlah_santri")
                     ->first();
@@ -238,7 +243,9 @@ class TagihanController extends Controller
 
     public function report(Request $request)
     {
-        $query = Santri::where('status', 'AKTIF');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
+        $query = Santri::where('status', 'AKTIF')
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId));
         $totalTagihanSql = $this->buildTotalTagihanSql();
 
         if ($request->filled('lembaga')) {

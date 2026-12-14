@@ -59,6 +59,7 @@ export function AuthProvider({ children }) {
                 setToken(authToken);
                 setUser(userData);
                 localStorage.setItem('auth_token', authToken);
+                localStorage.removeItem('selected_tahun_ajaran_id');
 
                 return { success: true, role: userData.role };
             } else {
@@ -92,6 +93,7 @@ export function AuthProvider({ children }) {
             setToken(null);
             setUser(null);
             localStorage.removeItem('auth_token');
+            localStorage.removeItem('selected_tahun_ajaran_id');
         }
         return ok;
     };

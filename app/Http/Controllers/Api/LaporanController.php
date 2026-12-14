@@ -15,7 +15,7 @@ class LaporanController extends Controller
     {
         $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
 
-        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         if ($tahunAjaranId) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
         }
@@ -107,7 +107,7 @@ class LaporanController extends Controller
     {
         $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
 
-        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         if ($tahunAjaranId) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
         }

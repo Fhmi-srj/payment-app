@@ -14,7 +14,7 @@ class RiwayatController extends Controller
     {
         $query = Transaksi::with(['santri.lembaga', 'items', 'user']);
         
-        $tahunAjaranId = $request->header('X-Tahun-Ajaran');
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
         if ($tahunAjaranId) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
         }
@@ -62,6 +62,11 @@ class RiwayatController extends Controller
     public function export(Request $request)
     {
         $query = Transaksi::with(['santri.lembaga', 'items']);
+
+        $tahunAjaranId = $this->resolveTahunAjaranId($request);
+        if ($tahunAjaranId) {
+            $query->where('tahun_ajaran_id', $tahunAjaranId);
+        }
 
         if ($request->filled('lembaga')) {
             $query->whereHas('santri', function ($q) use ($request) {

@@ -5,7 +5,6 @@ import { useAuth } from '../../contexts/AuthContext';
 function Login() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
-    const [tahunAjaran, setTahunAjaran] = useState('2025/2026');
     const [rememberMe, setRememberMe] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -125,29 +124,6 @@ function Login() {
                                     >
                                         <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'} text-[14px]`} aria-hidden="true"></i>
                                     </button>
-                                </div>
-                            </div>
-
-                            {/* Tahun Ajaran */}
-                            <div>
-                                <label htmlFor="login-ta" className="block text-xs font-semibold text-gray-600 mb-1.5 ml-1 leading-none uppercase tracking-wider">Tahun Ajaran</label>
-                                <div className="relative group">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-green-600 transition-colors">
-                                        <i className="fas fa-calendar-alt text-[15px]" aria-hidden="true"></i>
-                                    </span>
-                                    <select
-                                        id="login-ta"
-                                        value={tahunAjaran}
-                                        onChange={(e) => setTahunAjaran(e.target.value)}
-                                        className="w-full pl-12 pr-10 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium shadow-sm appearance-none"
-                                    >
-                                        <option value="2025/2026">2025/2026 (Aktif)</option>
-                                        <option value="2024/2025">2024/2025</option>
-                                        <option value="2023/2024">2023/2024</option>
-                                    </select>
-                                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                                        <i className="fas fa-chevron-down text-[12px]"></i>
-                                    </span>
                                 </div>
                             </div>
 

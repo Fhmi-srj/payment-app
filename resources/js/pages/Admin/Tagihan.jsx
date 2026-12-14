@@ -56,6 +56,8 @@ function Tagihan() {
     const [reportData, setReportData] = useState([]);
     const [reportLoading, setReportLoading] = useState(false);
     const printRef = useRef(null);
+    const [showSantriPrint, setShowSantriPrint] = useState(false);
+    const santriPrintRef = useRef(null);
 
     useEffect(() => { loadData(); loadSummary(); }, [filterLembaga, filterKelas, filterStatus, search]);
 
@@ -140,6 +142,53 @@ function Tagihan() {
                 .kop-content p { margin: 0; font-size: 9px; color: #555; }
                 .kop-line { height: 2px; background: #166534; margin: 6px 0 4px 0; }
                 .footer-row td { border: none; padding: 0; }
+            </style></head><body>
+            ${content.innerHTML}
+            </body></html>
+        `);
+        win.document.close();
+        setTimeout(() => { win.print(); win.close(); }, 300);
+    };
+
+    const handlePrintSantri = () => {
+        const content = santriPrintRef.current;
+        if (!content || !detailData) return;
+        const win = window.open('', '_blank');
+        if (!win) return;
+        win.document.write(`
+            <html><head><title>Laporan Keuangan Santri - ${detailData.santri.nama}</title>
+            <style>
+                @page { size: A4 portrait; margin: 12mm; }
+                * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #1f2937; margin: 0; padding: 0; line-height: 1.45; }
+                .sr-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #166534; padding-bottom: 10px; margin-bottom: 12px; gap: 12px; }
+                .sr-kop-left { display: flex; align-items: center; gap: 10px; }
+                .sr-kop-logo { width: 48px; height: 48px; object-fit: contain; }
+                .sr-kop-title { font-size: 14px; font-weight: 800; color: #166534; margin: 0; }
+                .sr-kop-sub { font-size: 9.5px; color: #4b5563; margin: 2px 0 0; }
+                .sr-doc-badge { text-align: right; }
+                .sr-doc-label { font-size: 11px; font-weight: 800; color: #166534; letter-spacing: 0.5px; }
+                .sr-doc-date { font-size: 9.5px; color: #6b7280; margin-top: 2px; }
+                .sr-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 10.5px; }
+                .sr-info-row { display: flex; margin-bottom: 3px; }
+                .sr-info-key { width: 105px; color: #64748b; flex-shrink: 0; }
+                .sr-info-val { font-weight: 600; color: #0f172a; }
+                .sr-status-box { border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+                .sr-status-lunas { background: #f0fdf4; border: 1.5px solid #16a34a; color: #166534; }
+                .sr-status-nunggak { background: #fef2f2; border: 1.5px solid #dc2626; color: #991b1b; }
+                .sr-section-title { font-size: 11px; font-weight: 700; color: #166534; margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 0.4px; }
+                table.sr-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5px; }
+                table.sr-table th { background: #166534; color: #fff; padding: 6px 8px; text-align: left; font-weight: 600; border: 1px solid #166534; }
+                table.sr-table td { padding: 5px 8px; border: 1px solid #cbd5e1; }
+                table.sr-table tr:nth-child(even) td { background: #f8fafc; }
+                .sr-month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+                .sr-month-card { border-radius: 6px; padding: 6px 8px; text-align: center; border: 1px solid; font-size: 10px; }
+                .sr-month-ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+                .sr-month-due { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+                .sr-note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 10px; font-size: 9.5px; color: #92400e; margin-top: 10px; }
+                .sr-footer { margin-top: 16px; display: flex; justify-content: flex-end; }
+                .sr-sign { width: 190px; text-align: center; font-size: 10.5px; }
+                .sr-sign-line { margin-top: 46px; border-bottom: 1px solid #334155; padding-bottom: 3px; font-weight: 700; }
             </style></head><body>
             ${content.innerHTML}
             </body></html>
@@ -343,12 +392,29 @@ function Tagihan() {
                     </div>
                 ) : detailData ? (
                     <>
-                        <div className="p-5 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
-                            <div>
-                                <h3 className="font-semibold text-gray-800 text-lg"><i className="fas fa-user-circle mr-2 text-green-600"></i>{detailData.santri.nama}</h3>
-                                <p className="text-xs text-gray-500 mt-1">{detailData.santri.lembaga?.nama || '-'} · Kelas {detailData.santri.kelas}</p>
+                        <div className="p-4 sm:p-5 border-b flex justify-between items-center gap-2 bg-gray-50 rounded-t-xl">
+                            <div className="min-w-0">
+                                <h3 className="font-semibold text-gray-800 text-base sm:text-lg truncate"><i className="fas fa-user-circle mr-2 text-green-600" aria-hidden="true"></i>{detailData.santri.nama}</h3>
+                                <p className="text-xs text-gray-500 mt-0.5">{detailData.santri.lembaga?.nama || '-'} · Kelas {detailData.santri.kelas}</p>
                             </div>
-                            <button onClick={() => setShowDetail(false)} className="w-8 h-8 flex items-center justify-center bg-white rounded-full text-gray-400 hover:text-gray-600 shadow-sm border border-gray-200"><i className="fas fa-times"></i></button>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowSantriPrint(true)}
+                                    className="px-3 py-2 min-h-[40px] bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 shadow-sm"
+                                >
+                                    <i className="fas fa-print" aria-hidden="true"></i>
+                                    <span>Cetak Laporan</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowDetail(false)}
+                                    aria-label="Tutup dialog"
+                                    className="w-10 h-10 flex items-center justify-center bg-white rounded-full text-gray-500 hover:text-gray-700 shadow-sm border border-gray-200"
+                                >
+                                    <i className="fas fa-times" aria-hidden="true"></i>
+                                </button>
+                            </div>
                         </div>
 
                         <div className="p-5 bg-white">
@@ -427,6 +493,181 @@ function Tagihan() {
                         </div>
                     </>
                 ) : null}
+            </Modal>
+
+            {/* Print Santri Financial Report Modal (Parent-friendly) */}
+            <Modal isOpen={showSantriPrint} onClose={() => setShowSantriPrint(false)} maxWidth="max-w-3xl">
+                <div className="p-4 border-b flex flex-wrap justify-between items-center gap-2 bg-gray-50 rounded-t-xl">
+                    <h3 className="font-semibold text-gray-800 text-sm sm:text-base">
+                        <i className="fas fa-file-invoice mr-2 text-green-600" aria-hidden="true"></i>Laporan Keuangan Wali Santri
+                    </h3>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={handlePrintSantri}
+                            className="px-4 py-2 min-h-[40px] bg-green-600 text-white rounded-lg text-xs sm:text-sm font-medium hover:bg-green-700 shadow-sm inline-flex items-center gap-1.5"
+                        >
+                            <i className="fas fa-print" aria-hidden="true"></i>Cetak / Simpan PDF
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowSantriPrint(false)}
+                            aria-label="Tutup dialog"
+                            className="w-10 h-10 flex items-center justify-center bg-white rounded-full text-gray-500 hover:text-gray-700 border border-gray-200"
+                        >
+                            <i className="fas fa-times" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                {detailData && (() => {
+                    const santri = detailData.santri;
+                    const isAllLunas = detailData.total_tagihan <= 0;
+                    const syahriyahItem = detailData.breakdown.find(b => b.field === 'syahriyah' && b.bulan_detail);
+                    const printDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                    return (
+                        <div className="p-4 sm:p-6 overflow-y-auto bg-white" style={{ maxHeight: '76vh' }}>
+                            <div ref={santriPrintRef}>
+                                {/* Kop Pondok */}
+                                <div className="sr-header flex flex-col sm:flex-row sm:items-center justify-between border-b-2 border-[#166534] pb-3 mb-3 gap-2">
+                                    <div className="sr-kop-left flex items-center gap-3">
+                                        <img src="/logo pondok.png" alt="Logo Pondok" className="sr-kop-logo w-12 h-12 object-contain shrink-0" />
+                                        <div>
+                                            <h2 className="sr-kop-title text-sm sm:text-base font-extrabold text-[#166534] leading-tight">PONDOK PESANTREN NURUL HUDA AN-NAJAH</h2>
+                                            <p className="sr-kop-sub text-[11px] text-gray-600">Simbangkulon, Pekalongan, Jawa Tengah 51173</p>
+                                        </div>
+                                    </div>
+                                    <div className="sr-doc-badge sm:text-right">
+                                        <div className="sr-doc-label text-xs font-extrabold text-[#166534] tracking-wide">LAPORAN KEUANGAN SANTRI</div>
+                                        <div className="sr-doc-date text-[11px] text-gray-500">Tanggal Cetak: {printDate}</div>
+                                    </div>
+                                </div>
+
+                                {/* Identitas Santri & Wali */}
+                                <div className="sr-info-grid grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs">
+                                    <div className="space-y-1">
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">Nama Santri</span><span className="sr-info-val font-semibold text-gray-900">: {santri.nama}</span></div>
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">NIS</span><span className="sr-info-val font-semibold text-gray-900">: {santri.nis || '-'}</span></div>
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">Lembaga / Kelas</span><span className="sr-info-val font-semibold text-gray-900">: {santri.lembaga?.nama || '-'} · Kelas {santri.kelas || '-'}</span></div>
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">Tahun Ajaran</span><span className="sr-info-val font-semibold text-gray-900">: {santri.tahun_ajaran?.nama || '-'}</span></div>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">Nama Ayah / Wali</span><span className="sr-info-val font-semibold text-gray-900">: {santri.ayah || '-'}</span></div>
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">Nama Ibu</span><span className="sr-info-val font-semibold text-gray-900">: {santri.ibu || '-'}</span></div>
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">Kategori</span><span className="sr-info-val font-semibold text-gray-900">: {santri.yayasan || '-'}</span></div>
+                                        <div className="sr-info-row flex"><span className="sr-info-key w-28 text-gray-500 shrink-0">No HP</span><span className="sr-info-val font-semibold text-gray-900">: {santri.no_hp || '-'}</span></div>
+                                    </div>
+                                </div>
+
+                                {/* Highlight Status Box */}
+                                <div className={`sr-status-box rounded-lg px-4 py-3 mb-3 flex flex-wrap items-center justify-between gap-2 border ${isAllLunas ? 'sr-status-lunas bg-green-50 border-green-600 text-green-800' : 'sr-status-nunggak bg-red-50 border-red-600 text-red-900'}`}>
+                                    <div>
+                                        <div className="text-[11px] uppercase font-bold tracking-wide opacity-80">Ringkasan Status Pembayaran</div>
+                                        <div className="text-sm font-bold">{isAllLunas ? 'SELURUH TAGIHAN SUDAH LUNAS' : 'MASIH TERDAPAT SISA TAGIHAN'}</div>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="text-[11px] opacity-80">Total Sisa Tagihan</div>
+                                        <div className="text-lg font-extrabold">{isAllLunas ? 'Rp0 (LUNAS)' : formatIDR(detailData.total_tagihan)}</div>
+                                    </div>
+                                </div>
+
+                                {/* Tabel Rincian Tagihan */}
+                                <div className="sr-section-title text-xs font-bold text-[#166534] uppercase tracking-wide mb-1.5">Rincian Kewajiban Pembayaran</div>
+                                <div className="overflow-x-auto mb-3">
+                                    <table className="sr-table w-full border-collapse text-[11px] sm:text-xs">
+                                        <thead>
+                                            <tr className="bg-[#166534] text-white">
+                                                <th className="p-1.5 sm:p-2 border border-[#166534] w-7 sm:w-9 text-center">No</th>
+                                                <th className="p-1.5 sm:p-2 border border-[#166534] text-left">Pembayaran</th>
+                                                <th className="p-1.5 sm:p-2 border border-[#166534] text-center sm:w-28">Status</th>
+                                                <th className="p-1.5 sm:p-2 border border-[#166534] text-right sm:w-32">Sisa</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {detailData.breakdown.map((b, i) => (
+                                                <tr key={b.field || i} className={i % 2 === 1 ? 'bg-slate-50' : ''}>
+                                                    <td className="p-1.5 sm:p-2 border border-slate-300 text-center">{i + 1}</td>
+                                                    <td className="p-1.5 sm:p-2 border border-slate-300 font-medium text-gray-800 whitespace-normal break-words">{b.jenis}</td>
+                                                    <td className={`p-1.5 sm:p-2 border border-slate-300 text-center font-semibold whitespace-normal ${b.lunas ? 'text-green-700' : 'text-red-700'}`}>
+                                                        {b.lunas ? '✓ Lunas' : 'Belum'}
+                                                    </td>
+                                                    <td className={`p-1.5 sm:p-2 border border-slate-300 text-right font-semibold ${b.lunas ? 'text-green-700' : 'text-red-700'}`}>
+                                                        {b.lunas ? 'Rp0' : formatIDR(b.sisa)}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            <tr className="bg-slate-100 font-bold">
+                                                <td colSpan={3} className="p-1.5 sm:p-2 border border-slate-300 text-right text-gray-900 whitespace-normal">TOTAL SISA YANG PERLU DILUNASI</td>
+                                                <td className={`p-1.5 sm:p-2 border border-slate-300 text-right ${isAllLunas ? 'text-green-700' : 'text-red-700'}`}>
+                                                    {isAllLunas ? 'LUNAS (Rp0)' : formatIDR(detailData.total_tagihan)}
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {/* Grid 12 Bulan Syahriyah */}
+                                {syahriyahItem && (
+                                    <>
+                                        <div className="sr-section-title text-xs font-bold text-[#166534] uppercase tracking-wide mb-1.5">
+                                            Status Syahriyah Bulanan (Tarif: {formatIDR(syahriyahItem.nominal_per_bulan)}/bulan)
+                                        </div>
+                                        <div className="sr-month-grid grid grid-cols-3 sm:grid-cols-4 gap-1.5 mb-3">
+                                            {syahriyahItem.bulan_detail.map(m => (
+                                                <div key={m.bulan} className={`sr-month-card rounded-md p-2 text-center border text-[11px] ${m.lunas ? 'sr-month-ok bg-green-50 border-green-200 text-green-800' : 'sr-month-due bg-red-50 border-red-200 text-red-700'}`}>
+                                                    <div className="font-bold">{m.nama}</div>
+                                                    <div className="font-semibold mt-0.5">{m.lunas ? '✓ Lunas' : formatIDR(m.sisa)}</div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+
+                                {/* Riwayat Pembayaran Terakhir */}
+                                <div className="sr-section-title text-xs font-bold text-[#166534] uppercase tracking-wide mb-1.5">Riwayat Pembayaran Terakhir</div>
+                                {detailData.riwayat.length === 0 ? (
+                                    <p className="text-xs text-gray-500 italic mb-3">Belum ada riwayat pembayaran yang tercatat.</p>
+                                ) : (
+                                    <div className="overflow-x-auto mb-3">
+                                        <table className="sr-table w-full border-collapse text-xs">
+                                            <thead>
+                                                <tr className="bg-[#166534] text-white">
+                                                    <th className="p-2 border border-[#166534] text-left w-28">Tanggal</th>
+                                                    <th className="p-2 border border-[#166534] text-left">Keterangan Pembayaran</th>
+                                                    <th className="p-2 border border-[#166534] text-center w-20">Metode</th>
+                                                    <th className="p-2 border border-[#166534] text-right w-28">Jumlah</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {detailData.riwayat.map((r, idx) => (
+                                                    <tr key={idx} className={idx % 2 === 1 ? 'bg-slate-50' : ''}>
+                                                        <td className="p-2 border border-slate-300">{new Date(r.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                                                        <td className="p-2 border border-slate-300">{r.items.map(i => i.nama).join(', ')}</td>
+                                                        <td className="p-2 border border-slate-300 text-center">{r.metode}</td>
+                                                        <td className="p-2 border border-slate-300 text-right font-semibold text-green-700">{formatIDR(r.total)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+
+                                {/* Catatan Wali Santri & Pengesahan */}
+                                <div className="sr-note bg-amber-50 border border-amber-200 rounded-md p-2.5 text-[11px] text-amber-900 mt-2">
+                                    <strong>Catatan untuk Orang Tua / Wali Santri:</strong> Apabila terdapat perbedaan data atau pembayaran yang belum tercatat, mohon konfirmasi kepada Bendahara Pondok dengan melampirkan bukti kuitansi pembayaran.
+                                </div>
+                                <div className="sr-footer mt-5 flex justify-end">
+                                    <div className="sr-sign w-48 text-center text-xs text-gray-800">
+                                        <div>Simbangkulon, {printDate}</div>
+                                        <div className="sr-sign-line mt-12 border-b border-gray-700 pb-1 font-semibold">
+                                            {user?.name || 'Bendahara Pondok'}
+                                        </div>
+                                        <div className="text-[11px] text-gray-500 mt-1">Petugas / Bendahara</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
             </Modal>
 
             {/* Print Report Modal */}

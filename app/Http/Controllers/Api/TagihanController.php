@@ -76,6 +76,7 @@ class TagihanController extends Controller
 
     public function show(Santri $santri)
     {
+        $santri->load(['lembaga', 'tahunAjaran']);
         $settings = TagihanSetting::where('aktif', true)->get();
         $legacyKeys = TagihanSetting::getLegacyKeys();
         

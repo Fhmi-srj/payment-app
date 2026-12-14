@@ -39,6 +39,7 @@ function DonutChart({ data, size = 140, strokeWidth = 22, centerLabel, centerVal
 function Dashboard() {
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [selectedBarIdx, setSelectedBarIdx] = useState(null);
 
     useEffect(() => {
         (async () => {
@@ -78,21 +79,36 @@ function Dashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
                 {/* Bar Chart - 12 Months */}
                 <div className="lg:col-span-2 bg-white rounded-lg shadow p-4">
-                    <h2 className="text-sm font-semibold text-gray-800 mb-4"><i className="fas fa-chart-bar mr-2 text-green-600"></i>Tren Pemasukan 12 Bulan Terakhir</h2>
-                    <div className="flex items-end gap-1 h-48 overflow-x-auto pb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h2 className="text-sm font-semibold text-gray-800"><i className="fas fa-chart-bar mr-2 text-green-600" aria-hidden="true"></i>Tren Pemasukan 12 Bulan Terakhir</h2>
+                        {selectedBarIdx !== null && stats.chart_bulanan[selectedBarIdx] && (
+                            <span className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2.5 py-1 rounded-lg">
+                                {stats.chart_bulanan[selectedBarIdx].bulan_short}: {formatIDR(stats.chart_bulanan[selectedBarIdx].total)}
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex items-end gap-1.5 h-48 overflow-x-auto pb-2">
                         {stats.chart_bulanan.map((item, idx) => {
                             const height = chartMax > 0 ? (item.total / chartMax) * 100 : 0;
+                            const isSelected = selectedBarIdx === idx;
                             return (
-                                <div key={idx} className="flex-1 flex flex-col items-center justify-end h-full min-w-[40px]">
-                                    <div className="text-[8px] text-gray-500 mb-1 font-medium whitespace-nowrap">{item.total > 0 ? formatIDR(item.total) : ''}</div>
-                                    <div className="w-full rounded-t-md bg-gradient-to-t from-green-600 to-emerald-400 transition-all duration-500 relative group"
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => setSelectedBarIdx(isSelected ? null : idx)}
+                                    aria-label={`${item.bulan_short}: ${formatIDR(item.total)}`}
+                                    aria-pressed={isSelected}
+                                    className="flex-1 flex flex-col items-center justify-end h-full min-w-[44px] group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 rounded"
+                                >
+                                    <div className="text-[10px] text-gray-600 mb-1 font-medium whitespace-nowrap">{item.total > 0 ? formatIDR(item.total) : ''}</div>
+                                    <div className={`w-full rounded-t-md bg-gradient-to-t transition-all duration-500 relative ${isSelected ? 'from-green-700 to-emerald-500 ring-2 ring-green-400' : 'from-green-600 to-emerald-400'}`}
                                         style={{ height: `${Math.max(height, 3)}%`, minHeight: '4px' }}>
-                                        <div className="opacity-0 group-hover:opacity-100 absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[9px] px-2 py-1 rounded whitespace-nowrap z-10 transition-opacity">
+                                        <div className="hidden md:block opacity-0 group-hover:opacity-100 absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap z-10 transition-opacity pointer-events-none">
                                             {formatIDR(item.total)}
                                         </div>
                                     </div>
-                                    <div className="text-[9px] text-gray-500 mt-1 font-medium">{item.bulan_short}</div>
-                                </div>
+                                    <div className={`text-[11px] mt-1 font-medium ${isSelected ? 'text-green-700 font-bold' : 'text-gray-600'}`}>{item.bulan_short}</div>
+                                </button>
                             );
                         })}
                     </div>
@@ -145,10 +161,10 @@ function Dashboard() {
 
                 {/* Pemasukan per Lembaga */}
                 <div className="bg-white rounded-lg shadow p-4">
-                    <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-building mr-2 text-blue-500"></i>Pemasukan per Lembaga</h2>
-                    <p className="text-[10px] text-gray-400 mb-3">Bulan ini</p>
+                    <h2 className="text-sm font-semibold text-gray-800 mb-1"><i className="fas fa-building mr-2 text-blue-500" aria-hidden="true"></i>Pemasukan per Lembaga</h2>
+                    <p className="text-xs text-gray-500 mb-3">Bulan ini</p>
                     {(stats.pemasukan_per_lembaga || []).length === 0 ? (
-                        <div className="text-center py-6 text-gray-400 text-sm">Belum ada transaksi bulan ini</div>
+                        <div className="text-center py-6 text-gray-500 text-sm">Belum ada transaksi bulan ini</div>
                     ) : (
                         <div className="space-y-3">
                             {stats.pemasukan_per_lembaga.map((l, i) => {
@@ -173,19 +189,19 @@ function Dashboard() {
 
                 {/* Recent Transactions */}
                 <div className="bg-white rounded-lg shadow p-4">
-                    <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-clock mr-2 text-green-600"></i>Transaksi Terbaru</h2>
+                    <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-clock mr-2 text-green-600" aria-hidden="true"></i>Transaksi Terbaru</h2>
                     <div className="space-y-2">
                         {stats.transaksi_terbaru.length === 0 ? (
-                            <p className="text-xs text-gray-400 italic">Belum ada transaksi</p>
+                            <p className="text-xs text-gray-500 italic">Belum ada transaksi</p>
                         ) : stats.transaksi_terbaru.map(t => (
-                            <div key={t.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                            <div key={t.id} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg">
                                 <div className="min-w-0">
                                     <div className="text-xs font-medium text-gray-800 truncate">{t.santri_nama}</div>
-                                    <div className="text-[10px] text-gray-400 truncate">{t.lembaga} · {t.items}</div>
+                                    <div className="text-[11px] text-gray-500 truncate">{t.lembaga} · {t.items}</div>
                                 </div>
                                 <div className="text-right ml-2 shrink-0">
-                                    <div className="text-xs font-semibold text-green-600">{formatIDR(t.total)}</div>
-                                    <div className="text-[10px] text-gray-400">{t.metode}</div>
+                                    <div className="text-xs font-semibold text-green-700">{formatIDR(t.total)}</div>
+                                    <div className="text-[11px] text-gray-500">{t.metode}</div>
                                 </div>
                             </div>
                         ))}
@@ -195,37 +211,52 @@ function Dashboard() {
 
             {/* Row 4: Top Debtors */}
             <div className="bg-white rounded-lg shadow p-4">
-                <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-exclamation-circle mr-2 text-red-500"></i>Santri dengan Tunggakan Tertinggi</h2>
+                <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-exclamation-circle mr-2 text-red-500" aria-hidden="true"></i>Santri dengan Tunggakan Tertinggi</h2>
                 {(stats.santri_nunggak_list || []).length === 0 ? (
-                    <div className="text-center py-6 text-gray-400">
-                        <i className="fas fa-check-circle text-green-500 text-2xl mb-2"></i>
-                        <p className="text-sm">Semua santri sudah lunas! 🎉</p>
+                    <div className="text-center py-6 text-gray-500">
+                        <i className="fas fa-check-circle text-green-500 text-2xl mb-2" aria-hidden="true"></i>
+                        <p className="text-sm">Semua santri sudah lunas!</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="bg-red-50 text-red-700">
-                                <tr>
-                                    <th className="px-3 py-2 text-left font-semibold">No</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Nama</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Lembaga</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Kelas</th>
-                                    <th className="px-3 py-2 text-right font-semibold">Total Tunggakan</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {stats.santri_nunggak_list.map((s, idx) => (
-                                    <tr key={s.id} className="hover:bg-red-50/50">
-                                        <td className="px-3 py-2">{idx + 1}</td>
-                                        <td className="px-3 py-2 font-medium">{s.nama}</td>
-                                        <td className="px-3 py-2">{s.lembaga?.nama || '-'}</td>
-                                        <td className="px-3 py-2">{s.kelas}</td>
-                                        <td className="px-3 py-2 text-right font-semibold text-red-600">{formatIDR(s.total_tunggakan)}</td>
+                    <>
+                        {/* Mobile Card List */}
+                        <div className="md:hidden space-y-2">
+                            {stats.santri_nunggak_list.map((s, idx) => (
+                                <div key={s.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border border-gray-100 bg-gray-50">
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-gray-800 truncate">{idx + 1}. {s.nama}</div>
+                                        <div className="text-[11px] text-gray-500 mt-0.5">{s.lembaga?.nama || '-'} · Kelas {s.kelas || '-'}</div>
+                                    </div>
+                                    <div className="text-xs font-bold text-red-600 shrink-0">{formatIDR(s.total_tunggakan)}</div>
+                                </div>
+                            ))}
+                        </div>
+                        {/* Desktop Table */}
+                        <div className="hidden md:block overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="bg-red-50 text-red-700">
+                                    <tr>
+                                        <th className="px-3 py-2 text-left font-semibold">No</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Nama</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Lembaga</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Kelas</th>
+                                        <th className="px-3 py-2 text-right font-semibold">Total Tunggakan</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {stats.santri_nunggak_list.map((s, idx) => (
+                                        <tr key={s.id} className="hover:bg-red-50/50">
+                                            <td className="px-3 py-2">{idx + 1}</td>
+                                            <td className="px-3 py-2 font-medium">{s.nama}</td>
+                                            <td className="px-3 py-2">{s.lembaga?.nama || '-'}</td>
+                                            <td className="px-3 py-2">{s.kelas}</td>
+                                            <td className="px-3 py-2 text-right font-semibold text-red-600">{formatIDR(s.total_tunggakan)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </div>
         </>
@@ -241,15 +272,15 @@ function StatCard({ icon, color, label, value, sub, alertStyle }) {
     };
 
     return (
-        <div className={`bg-white rounded-lg shadow p-4 border-l-4 ${alertStyle ? 'border-red-500' : 'border-green-500'}`}>
-            <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] text-gray-500 font-medium">{label}</span>
-                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${colors[color]} flex items-center justify-center`}>
-                    <i className={`${icon} text-white text-xs`}></i>
+        <div className={`bg-white rounded-lg shadow p-3 sm:p-4 border-l-4 min-w-0 ${alertStyle ? 'border-red-500' : 'border-green-500'}`}>
+            <div className="flex items-start justify-between gap-2 mb-2">
+                <span className="text-[11px] sm:text-xs text-gray-600 font-medium leading-snug min-w-0">{label}</span>
+                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${colors[color]} flex items-center justify-center shrink-0`}>
+                    <i className={`${icon} text-white text-xs`} aria-hidden="true"></i>
                 </div>
             </div>
-            <div className={`text-lg font-bold ${alertStyle ? 'text-red-600' : 'text-gray-800'}`}>{value}</div>
-            {sub && <div className="text-[10px] text-gray-400 mt-1">{sub}</div>}
+            <div className={`text-sm sm:text-base xl:text-lg font-bold break-words leading-tight ${alertStyle ? 'text-red-600' : 'text-gray-800'}`}>{value}</div>
+            {sub && <div className="text-[11px] text-gray-500 mt-1 break-words">{sub}</div>}
         </div>
     );
 }

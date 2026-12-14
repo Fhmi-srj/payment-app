@@ -165,21 +165,21 @@ function Tagihan() {
             {/* Summary Cards */}
             {summary && (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-blue-500">
-                        <div className="text-[11px] text-gray-500 mb-1">Total Santri Aktif</div>
-                        <div className="text-xl font-bold text-gray-800">{summary.total_santri}</div>
+                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-blue-500 min-w-0">
+                        <div className="text-xs text-gray-600 mb-1">Total Santri Aktif</div>
+                        <div className="text-base sm:text-xl font-bold text-gray-800">{summary.total_santri}</div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-red-500">
-                        <div className="text-[11px] text-gray-500 mb-1">Santri Nunggak</div>
-                        <div className="text-xl font-bold text-red-600">{summary.santri_nunggak}</div>
+                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-red-500 min-w-0">
+                        <div className="text-xs text-gray-600 mb-1">Santri Nunggak</div>
+                        <div className="text-base sm:text-xl font-bold text-red-600">{summary.santri_nunggak}</div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-green-500">
-                        <div className="text-[11px] text-gray-500 mb-1">Santri Lunas</div>
-                        <div className="text-xl font-bold text-green-600">{summary.santri_lunas}</div>
+                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-green-500 min-w-0">
+                        <div className="text-xs text-gray-600 mb-1">Santri Lunas</div>
+                        <div className="text-base sm:text-xl font-bold text-green-600">{summary.santri_lunas}</div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-orange-500">
-                        <div className="text-[11px] text-gray-500 mb-1">Total Tunggakan</div>
-                        <div className="text-xl font-bold text-orange-600">{formatIDR(summary.total_tunggakan)}</div>
+                    <div className="bg-white rounded-lg shadow p-3 border-l-4 border-orange-500 min-w-0">
+                        <div className="text-xs text-gray-600 mb-1">Total Tunggakan</div>
+                        <div className="text-sm sm:text-xl font-bold text-orange-600 break-words">{formatIDR(summary.total_tunggakan)}</div>
                     </div>
                 </div>
             )}
@@ -187,13 +187,13 @@ function Tagihan() {
             {/* Breakdown per Jenis */}
             {summary && summary.breakdown_jenis && summary.breakdown_jenis.length > 0 && (
                 <div className="bg-white rounded-lg shadow p-4 mb-4">
-                    <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-chart-pie mr-2 text-green-600"></i>Tunggakan per Jenis</h2>
+                    <h2 className="text-sm font-semibold text-gray-800 mb-3"><i className="fas fa-chart-pie mr-2 text-green-600" aria-hidden="true"></i>Tunggakan per Jenis</h2>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                         {summary.breakdown_jenis.map((b, idx) => (
-                            <div key={idx} className="bg-orange-50 rounded-lg p-3 border border-orange-100">
-                                <div className="text-xs font-medium text-gray-700">{b.jenis}</div>
-                                <div className="text-sm font-bold text-orange-600 mt-1">{formatIDR(b.total_sisa)}</div>
-                                <div className="text-[10px] text-gray-400">{b.jumlah_santri} santri</div>
+                            <div key={idx} className="bg-orange-50 rounded-lg p-3 border border-orange-100 min-w-0">
+                                <div className="text-xs font-medium text-gray-700 truncate">{b.jenis}</div>
+                                <div className="text-xs sm:text-sm font-bold text-orange-600 mt-1 break-words">{formatIDR(b.total_sisa)}</div>
+                                <div className="text-[11px] text-gray-500">{b.jumlah_santri} santri</div>
                             </div>
                         ))}
                     </div>
@@ -202,41 +202,88 @@ function Tagihan() {
 
             {/* Filters */}
             <div className="bg-white rounded-lg shadow p-4 mb-4">
-                <div className="flex flex-wrap items-end gap-3">
-                    <div className="flex-1 min-w-[150px]">
-                        <label className="block mb-1 text-xs font-medium text-gray-700">Cari Santri</label>
-                        <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Nama santri..."
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                <div className="grid grid-cols-2 md:flex md:flex-wrap items-end gap-3">
+                    <div className="col-span-2 md:flex-1 md:min-w-[160px]">
+                        <label htmlFor="tagihan-search" className="block mb-1 text-xs font-medium text-gray-700">Cari Santri</label>
+                        <input id="tagihan-search" type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Nama santri..."
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] md:min-h-0 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
                     </div>
-                    <div className="w-36">
-                        <label className="block mb-1 text-xs font-medium text-gray-700">Lembaga</label>
-                        <select value={filterLembaga} onChange={e => setFilterLembaga(e.target.value)}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <div className="col-span-1 md:w-36">
+                        <label htmlFor="tagihan-lembaga" className="block mb-1 text-xs font-medium text-gray-700">Lembaga</label>
+                        <select id="tagihan-lembaga" value={filterLembaga} onChange={e => setFilterLembaga(e.target.value)}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] md:min-h-0 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
                             <option value="">Semua</option>
                             {lembagas.map(l => <option key={l.id} value={l.id}>{l.nama}</option>)}
                         </select>
                     </div>
-                    <div className="w-36">
-                        <label className="block mb-1 text-xs font-medium text-gray-700">Status Bayar</label>
-                        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <div className="col-span-1 md:w-36">
+                        <label htmlFor="tagihan-status" className="block mb-1 text-xs font-medium text-gray-700">Status Bayar</label>
+                        <select id="tagihan-status" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] md:min-h-0 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
                             <option value="">Semua</option>
                             <option value="nunggak">Nunggak</option>
                             <option value="lunas">Lunas</option>
                         </select>
                     </div>
-                    <button onClick={resetFilters} className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-100">
-                        <i className="fas fa-undo mr-1"></i>Reset
+                    <button type="button" onClick={resetFilters} className="col-span-1 md:w-auto px-4 py-2 min-h-[44px] md:min-h-0 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100">
+                        <i className="fas fa-undo mr-1" aria-hidden="true"></i>Reset
                     </button>
-                    <button onClick={loadReport} className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors">
-                        <i className="fas fa-print mr-1"></i>Cetak Laporan
+                    <button type="button" onClick={loadReport} className="col-span-1 md:w-auto px-4 py-2 min-h-[44px] md:min-h-0 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors">
+                        <i className="fas fa-print mr-1" aria-hidden="true"></i>Cetak Laporan
                     </button>
                 </div>
             </div>
 
-            {/* Table */}
+            {/* List / Table */}
             <div className="bg-white rounded-lg shadow overflow-hidden">
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="md:hidden divide-y divide-gray-100">
+                    {loading ? (
+                        <div className="p-8 text-center text-gray-500 text-sm"><i className="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>Memuat...</div>
+                    ) : paginatedSantris.length === 0 ? (
+                        <div className="p-8 text-center text-gray-500 text-sm">
+                            <i className="fas fa-inbox text-3xl mb-2 block text-gray-300" aria-hidden="true"></i>Tidak ada data
+                        </div>
+                    ) : paginatedSantris.map((s) => {
+                        const total = s.total_tagihan || getTotalTagihan(s);
+                        const lunas = total <= 0;
+                        const lunasCount = moneyFields.filter(f => (s[f] || 0) <= 0).length;
+                        const progressPct = (lunasCount / moneyFields.length) * 100;
+
+                        return (
+                            <div key={s.id} className="p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-gray-800 truncate">{s.nama}</div>
+                                        <div className="text-xs text-gray-500">{s.lembaga?.nama || '-'} · Kelas {s.kelas}</div>
+                                    </div>
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${lunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                        {lunas ? 'Lunas' : 'Nunggak'}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex-1 flex items-center gap-2">
+                                        <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
+                                            <div className={`h-full rounded-full ${progressPct >= 100 ? 'bg-green-500' : progressPct >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
+                                                style={{ width: `${progressPct}%` }}></div>
+                                        </div>
+                                        <span className="text-[11px] text-gray-600 font-medium">{Math.round(progressPct)}%</span>
+                                    </div>
+                                    <div className={`text-sm font-bold ${lunas ? 'text-green-600' : 'text-red-600'}`}>
+                                        {lunas ? 'LUNAS' : formatIDR(total)}
+                                    </div>
+                                </div>
+                                <button type="button" onClick={() => openDetail(s)}
+                                    className="w-full py-2 min-h-[40px] rounded-lg bg-green-50 text-green-700 hover:bg-green-100 text-xs font-semibold">
+                                    <i className="fas fa-eye mr-1.5" aria-hidden="true"></i>Lihat Detail Tagihan
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead className="bg-green-50 text-green-800">
                             <tr>
@@ -473,7 +520,7 @@ function Tagihan() {
                                                 const isPaid = month && month.sisa <= 0;
                                                 return (
                                                     <td key={m} style={{ border: '1px solid #999', padding: '3px', textAlign: 'center', color: isPaid ? '#16a34a' : '#dc2626', fontWeight: isPaid ? 'bold' : 'normal', fontSize: '8px' }}>
-                                                        {isPaid ? '✓' : formatIDR(month?.sisa || 600000)}
+                                                        {isPaid ? '✓' : formatIDR(month?.sisa ?? 0)}
                                                     </td>
                                                 );
                                             })}

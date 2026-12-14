@@ -69,7 +69,7 @@ function Login() {
                     {/* Title Section (Mobile/Desktop) */}
                     <div className="text-center mb-8">
                         <h2 className="text-[26px] font-bold text-gray-800 mb-0.5">Masuk ke Akun</h2>
-                        <p className="text-gray-400 font-medium text-sm">Silakan login untuk melanjutkan</p>
+                        <p className="text-gray-500 font-medium text-sm">Silakan login untuk melanjutkan</p>
                     </div>
 
                     {/* Form Card */}
@@ -84,16 +84,17 @@ function Login() {
                         <form onSubmit={handleSubmit} className="space-y-5">
                             {/* Username */}
                             <div>
-                                <label className="block text-[13px] font-semibold text-gray-700 mb-1.5 ml-1 leading-none uppercase tracking-wider opacity-60">Username</label>
+                                <label htmlFor="login-username" className="block text-xs font-semibold text-gray-600 mb-1.5 ml-1 leading-none uppercase tracking-wider">Username</label>
                                 <div className="relative group">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-green-600 transition-colors">
-                                        <i className="fas fa-user text-[15px]"></i>
+                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-green-600 transition-colors">
+                                        <i className="fas fa-user text-[15px]" aria-hidden="true"></i>
                                     </span>
                                     <input
+                                        id="login-username"
                                         type="text"
                                         value={username}
                                         onChange={(e) => setUsername(e.target.value)}
-                                        className="w-full pl-12 pr-4 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-100 lg:border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium placeholder:text-gray-300 shadow-sm"
+                                        className="w-full pl-12 pr-4 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium placeholder:text-gray-400 shadow-sm"
                                         placeholder="Masukkan username"
                                         required
                                     />
@@ -102,40 +103,43 @@ function Login() {
 
                             {/* Password */}
                             <div>
-                                <label className="block text-[13px] font-semibold text-gray-700 mb-1.5 ml-1 leading-none uppercase tracking-wider opacity-60">Password</label>
+                                <label htmlFor="login-password" className="block text-xs font-semibold text-gray-600 mb-1.5 ml-1 leading-none uppercase tracking-wider">Password</label>
                                 <div className="relative group">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-green-600 transition-colors">
-                                        <i className="fas fa-lock text-[15px]"></i>
+                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-green-600 transition-colors">
+                                        <i className="fas fa-lock text-[15px]" aria-hidden="true"></i>
                                     </span>
                                     <input
+                                        id="login-password"
                                         type={showPassword ? 'text' : 'password'}
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
-                                        className="w-full pl-12 pr-12 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-100 lg:border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium placeholder:text-gray-300 shadow-sm"
+                                        className="w-full pl-12 pr-12 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium placeholder:text-gray-400 shadow-sm"
                                         placeholder="Masukkan password"
                                         required
                                     />
                                     <button
                                         type="button"
+                                        aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
                                     >
-                                        <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'} text-[14px]`}></i>
+                                        <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'} text-[14px]`} aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
 
                             {/* Tahun Ajaran */}
                             <div>
-                                <label className="block text-[13px] font-semibold text-gray-700 mb-1.5 ml-1 leading-none uppercase tracking-wider opacity-60">Tahun Ajaran</label>
+                                <label htmlFor="login-ta" className="block text-xs font-semibold text-gray-600 mb-1.5 ml-1 leading-none uppercase tracking-wider">Tahun Ajaran</label>
                                 <div className="relative group">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-green-600 transition-colors">
-                                        <i className="fas fa-calendar-alt text-[15px]"></i>
+                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-green-600 transition-colors">
+                                        <i className="fas fa-calendar-alt text-[15px]" aria-hidden="true"></i>
                                     </span>
                                     <select
+                                        id="login-ta"
                                         value={tahunAjaran}
                                         onChange={(e) => setTahunAjaran(e.target.value)}
-                                        className="w-full pl-12 pr-10 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-100 lg:border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium shadow-sm appearance-none"
+                                        className="w-full pl-12 pr-10 py-3.5 bg-gray-50 lg:bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent focus:bg-white outline-none transition-all text-sm font-medium shadow-sm appearance-none"
                                     >
                                         <option value="2025/2026">2025/2026 (Aktif)</option>
                                         <option value="2024/2025">2024/2025</option>
@@ -161,7 +165,7 @@ function Login() {
                                             {rememberMe && <i className="fas fa-check text-[10px] text-white"></i>}
                                         </div>
                                     </div>
-                                    <span className="ml-2.5 text-sm text-gray-500 font-medium select-none">Ingat saya (30 hari)</span>
+                                    <span className="ml-2.5 text-sm text-gray-600 font-medium select-none">Ingat saya (30 hari)</span>
                                 </label>
                             </div>
 

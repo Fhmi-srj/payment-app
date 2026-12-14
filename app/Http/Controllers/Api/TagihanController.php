@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Santri;
+use App\Models\TagihanSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +14,8 @@ class TagihanController extends Controller
     {
         $moneyFields = ['daftar_ulang', 'syahriyah', 'haflah', 'seragam', 'study_tour', 'kartu_santri'];
 
-        $query = Santri::where('status', 'AKTIF')
+        $query = Santri::with('lembaga')
+            ->where('status', 'AKTIF')
             ->select('*', DB::raw('(daftar_ulang + syahriyah + haflah + seragam + study_tour + kartu_santri) as total_tagihan'));
 
         // Filter lembaga
@@ -65,10 +67,6 @@ class TagihanController extends Controller
             'kartu_santri' => 'Kartu Santri',
         ];
 
-        // Get nominal syahriyah per bulan from settings
-        $syahriyahSetting = \App\Models\TagihanSetting::where('key', 'syahriyah')->first();
-        $nominalPerBulan = $syahriyahSetting ? $syahriyahSetting->nominal : 400000;
-
         // Get paid months for this santri
         $paidMonths = DB::table('transaksi_items')
             ->join('transaksis', 'transaksis.id', '=', 'transaksi_items.transaksi_id')
@@ -77,17 +75,22 @@ class TagihanController extends Controller
             ->whereNotNull('transaksi_items.bulan')
             ->select('transaksi_items.bulan', DB::raw('SUM(transaksi_items.nominal) as total_paid'))
             ->groupBy('transaksi_items.bulan')
-            ->get()
-            ->keyBy('bulan');
+            ->get();
 
-        $bulanNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $paidMap = [];
+        foreach ($paidMonths as $pm) {
+            $paidMap[(int) $pm->bulan] = (int) $pm->total_paid;
+        }
+
+        $syahriyahSetting = TagihanSetting::where('key', 'syahriyah')->first();
+        $syahriyahData = $this->buildSyahriyahMonths($santri, $paidMap, $syahriyahSetting);
 
         $breakdown = [];
         $totalTagihan = 0;
         foreach ($moneyFields as $field => $label) {
             $sisa = $santri->$field;
             $totalTagihan += $sisa;
-            
+
             $item = [
                 'jenis' => $label,
                 'field' => $field,
@@ -97,21 +100,8 @@ class TagihanController extends Controller
 
             // Add monthly detail for syahriyah
             if ($field === 'syahriyah') {
-                $bulanDetail = [];
-                for ($m = 0; $m < 12; $m++) {
-                    $paid = isset($paidMonths[$m]) ? (int) $paidMonths[$m]->total_paid : 0;
-                    $sisaBulan = max(0, $nominalPerBulan - $paid);
-                    $bulanDetail[] = [
-                        'bulan' => $m,
-                        'nama' => $bulanNames[$m],
-                        'nominal' => $nominalPerBulan,
-                        'paid' => $paid,
-                        'sisa' => $sisaBulan,
-                        'lunas' => $sisaBulan <= 0,
-                    ];
-                }
-                $item['bulan_detail'] = $bulanDetail;
-                $item['nominal_per_bulan'] = $nominalPerBulan;
+                $item['bulan_detail'] = $syahriyahData['months'];
+                $item['nominal_per_bulan'] = $syahriyahData['nominal_per_bulan'];
             }
 
             $breakdown[] = $item;
@@ -239,30 +229,21 @@ class TagihanController extends Controller
         // Build a map: santri_id => [bulan => total_paid]
         $paidMap = [];
         foreach ($paidMonths as $pm) {
-            $paidMap[$pm->santri_id][$pm->bulan] = (int) $pm->total_paid;
+            $paidMap[$pm->santri_id][(int) $pm->bulan] = (int) $pm->total_paid;
         }
 
-        // Get nominal per bulan from settings database
-        $syahriyahSetting = \App\Models\TagihanSetting::where('key', 'syahriyah')->first();
-        $perBulan = $syahriyahSetting ? $syahriyahSetting->nominal : ($request->filled('nominal_syahriyah') ? (int) $request->nominal_syahriyah : 400000);
+        // Get syahriyah settings (supports split nominal by yayasan)
+        $syahriyahSetting = TagihanSetting::where('key', 'syahriyah')->first();
+        $fallbackNominal = $request->filled('nominal_syahriyah') ? (int) $request->nominal_syahriyah : 400000;
 
-        $reportData = $santris->map(function ($s) use ($paidMap, $perBulan) {
-            $months = [];
-            $paid = $paidMap[$s->id] ?? [];
-            for ($m = 0; $m < 12; $m++) {
-                $paidAmount = $paid[$m] ?? 0;
-                $sisa = max(0, $perBulan - $paidAmount);
-                $months[$m] = [
-                    'paid' => $paidAmount,
-                    'sisa' => $sisa,
-                ];
-            }
+        $reportData = $santris->map(function ($s) use ($paidMap, $syahriyahSetting, $fallbackNominal) {
+            $syahriyahData = $this->buildSyahriyahMonths($s, $paidMap[$s->id] ?? [], $syahriyahSetting, $fallbackNominal);
             return [
                 'id' => $s->id,
                 'nama' => $s->nama,
                 'lembaga' => $s->lembaga ? $s->lembaga->nama : '-',
                 'kelas' => $s->kelas,
-                'months' => $months,
+                'months' => array_map(fn($m) => ['paid' => $m['paid'], 'sisa' => $m['sisa']], $syahriyahData['months']),
                 'syahriyah_sisa' => $s->syahriyah,
             ];
         });
@@ -271,5 +252,81 @@ class TagihanController extends Controller
             'success' => true,
             'data' => $reportData,
         ]);
+    }
+
+    /**
+     * Build 12-month Syahriyah breakdown respecting yayasan tariff split and santri.syahriyah balance.
+     */
+    private function buildSyahriyahMonths(Santri $santri, array $paidMapForSantri, ?TagihanSetting $setting, int $fallbackNominal = 400000): array
+    {
+        $nominalPerBulan = $setting?->nominal ?: $fallbackNominal;
+        if ($setting && !empty($setting->is_split_by_yayasan)) {
+            $isNonSimbang = stripos((string) $santri->yayasan, 'non') !== false;
+            $nominalPerBulan = $isNonSimbang
+                ? ($setting->nominal_non_simbang ?: $nominalPerBulan)
+                : ($setting->nominal_simbang ?: $nominalPerBulan);
+        }
+
+        $totalSisaTarget = max(0, (int) $santri->syahriyah);
+        $bulanNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        $months = [];
+        $rawSum = 0;
+        for ($m = 0; $m < 12; $m++) {
+            $paid = (int) ($paidMapForSantri[$m] ?? 0);
+            $sisa = $totalSisaTarget <= 0 ? 0 : max(0, $nominalPerBulan - $paid);
+            $rawSum += $sisa;
+            $months[$m] = [
+                'bulan' => $m,
+                'nama' => $bulanNames[$m],
+                'nominal' => $nominalPerBulan,
+                'paid' => $paid,
+                'sisa' => $sisa,
+                'lunas' => $sisa <= 0,
+            ];
+        }
+
+        // Reconcile per-month sum with actual santri.syahriyah when yayasan switched mid-year or a month was paid twice
+        if ($totalSisaTarget > 0 && $rawSum !== $totalSisaTarget) {
+            if ($rawSum > $totalSisaTarget) {
+                $excess = $rawSum - $totalSisaTarget;
+                for ($m = 0; $m < 12 && $excess > 0; $m++) {
+                    if ($months[$m]['sisa'] <= 0) continue;
+                    $deduct = min($months[$m]['sisa'], $excess);
+                    $months[$m]['sisa'] -= $deduct;
+                    $months[$m]['lunas'] = $months[$m]['sisa'] <= 0;
+                    $excess -= $deduct;
+                }
+            } else {
+                $deficit = $totalSisaTarget - $rawSum;
+                $altNominal = $setting?->nominal_non_simbang ?: $nominalPerBulan;
+                if ($altNominal > $nominalPerBulan) {
+                    for ($m = 0; $m < 12 && $deficit > 0; $m++) {
+                        $room = max(0, $altNominal - $months[$m]['paid'] - $months[$m]['sisa']);
+                        if ($room <= 0) continue;
+                        $add = min($room, $deficit);
+                        $months[$m]['sisa'] += $add;
+                        $months[$m]['lunas'] = false;
+                        $deficit -= $add;
+                    }
+                }
+                if ($deficit > 0) {
+                    $targetMonth = 11;
+                    for ($m = 0; $m < 12; $m++) {
+                        if ($months[$m]['sisa'] > 0) {
+                            $targetMonth = $m;
+                            break;
+                        }
+                    }
+                    $months[$targetMonth]['sisa'] += $deficit;
+                    $months[$targetMonth]['lunas'] = false;
+                }
+            }
+        }
+
+        return [
+            'nominal_per_bulan' => $nominalPerBulan,
+            'months' => $months,
+        ];
     }
 }

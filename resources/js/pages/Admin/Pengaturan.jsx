@@ -22,16 +22,16 @@ function Pengaturan() {
         <>
 
             {/* Tab Navigation */}
-            <div className="flex gap-1 mb-4 bg-white rounded-lg shadow p-1 overflow-x-auto">
+            <div className="flex gap-1 mb-4 bg-white rounded-lg shadow p-1 overflow-x-auto scrollbar-hide">
                 {[
                     { key: 'tahun-ajaran', label: 'Tahun Ajaran', icon: 'fas fa-calendar' },
                     { key: 'profil', label: 'Profil Pondok', icon: 'fas fa-mosque' },
                     { key: 'tagihan', label: 'Jenis Tagihan', icon: 'fas fa-list' },
                     { key: 'lembaga', label: 'Lembaga', icon: 'fas fa-building' },
                 ].map(tab => (
-                    <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                        className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.key ? 'bg-green-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}>
-                        <i className={tab.icon}></i>{tab.label}
+                    <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.key ? 'bg-green-600 text-white shadow-md' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'}`}>
+                        <i className={tab.icon} aria-hidden="true"></i>{tab.label}
                     </button>
                 ))}
             </div>

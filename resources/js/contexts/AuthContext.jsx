@@ -71,23 +71,29 @@ export function AuthProvider({ children }) {
     };
 
     const logout = async () => {
+        let ok = true;
         try {
             if (token) {
-                await fetch(`${API_BASE}/auth/logout`, {
+                const response = await fetch(`${API_BASE}/auth/logout`, {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Accept': 'application/json',
                     }
                 });
+                if (!response.ok && response.status !== 401) {
+                    ok = false;
+                }
             }
         } catch (error) {
             console.error('Logout error:', error);
+            ok = false;
         } finally {
             setToken(null);
             setUser(null);
             localStorage.removeItem('auth_token');
         }
+        return ok;
     };
 
     const hasRole = (...roles) => {

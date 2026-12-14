@@ -148,15 +148,15 @@ function CetakDokumen() {
         <>
 
             {/* Tabs */}
-            <div className="flex gap-1 mb-4 bg-white rounded-lg shadow p-1">
+            <div className="flex gap-1 mb-4 bg-white rounded-lg shadow p-1 overflow-x-auto scrollbar-hide">
                 {[
                     { key: 'kwitansi', label: 'Kwitansi', icon: 'fas fa-receipt' },
                     { key: 'surat_lunas', label: 'Surat Lunas', icon: 'fas fa-certificate' },
                     { key: 'kartu', label: 'Kartu Pembayaran', icon: 'fas fa-id-card' },
                 ].map(tab => (
-                    <button key={tab.key} onClick={() => { setActiveTab(tab.key); setSearch(''); setPrintData(null); }}
-                        className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${activeTab === tab.key ? 'bg-green-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}>
-                        <i className={tab.icon}></i>{tab.label}
+                    <button key={tab.key} type="button" onClick={() => { setActiveTab(tab.key); setSearch(''); setPrintData(null); }}
+                        className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-lg text-[11px] sm:text-sm font-medium whitespace-nowrap transition-all ${activeTab === tab.key ? 'bg-green-600 text-white shadow-md' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'}`}>
+                        <i className={tab.icon} aria-hidden="true"></i><span>{tab.label}</span>
                     </button>
                 ))}
             </div>
@@ -176,10 +176,31 @@ function CetakDokumen() {
 
             {/* Content */}
             {loading ? (
-                <div className="flex items-center justify-center h-40 text-gray-400"><i className="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+                <div className="flex items-center justify-center h-40 text-gray-500"><i className="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>Memuat...</div>
             ) : activeTab === 'kwitansi' ? (
                 <div className="bg-white rounded-lg shadow overflow-hidden">
-                    <div className="overflow-x-auto">
+                    {/* Mobile Card List */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                        {paginatedData.length === 0 ? (
+                            <div className="p-8 text-center text-gray-500 text-sm">Tidak ada transaksi</div>
+                        ) : paginatedData.map(t => (
+                            <div key={t.id} className="p-3.5 space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-gray-800 truncate">{t.santri?.nama}</div>
+                                        <div className="text-xs text-gray-500">{new Date(t.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                                    </div>
+                                    <div className="text-sm font-bold text-green-700 shrink-0">{formatIDR(t.total)}</div>
+                                </div>
+                                <div className="text-xs text-gray-600 break-words">{t.items?.map(i => i.nama).join(', ')}</div>
+                                <button type="button" onClick={() => handlePrintKwitansi(t)}
+                                    className="w-full py-2 min-h-[40px] rounded-lg bg-green-50 text-green-700 hover:bg-green-100 text-xs font-semibold">
+                                    <i className="fas fa-print mr-1.5" aria-hidden="true"></i>Cetak Kwitansi
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead className="bg-green-50 text-green-800">
                                 <tr>
@@ -224,7 +245,40 @@ function CetakDokumen() {
                 </div>
             ) : (
                 <div className="bg-white rounded-lg shadow overflow-hidden">
-                    <div className="overflow-x-auto">
+                    {/* Mobile Card List */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                        {paginatedData.length === 0 ? (
+                            <div className="p-8 text-center text-gray-500 text-sm">Tidak ada data</div>
+                        ) : paginatedData.map(s => {
+                            const total = (s.daftar_ulang || 0) + (s.syahriyah || 0) + (s.haflah || 0) + (s.seragam || 0) + (s.study_tour || 0) + (s.sekolah || 0) + (s.kartu_santri || 0);
+                            const lunas = total <= 0;
+                            return (
+                                <div key={s.id} className="p-3.5 space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="text-sm font-semibold text-gray-800 truncate">{s.nama}</div>
+                                            <div className="text-xs text-gray-500">{s.lembaga?.nama || '-'} · Kelas {s.kelas}</div>
+                                        </div>
+                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${lunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                            {lunas ? 'Lunas' : 'Nunggak'}
+                                        </span>
+                                    </div>
+                                    {activeTab === 'surat_lunas' ? (
+                                        <button type="button" onClick={() => handlePrintSuratLunas(s)} disabled={!lunas}
+                                            className={`w-full py-2 min-h-[40px] rounded-lg text-xs font-semibold ${lunas ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+                                            <i className="fas fa-print mr-1.5" aria-hidden="true"></i>{lunas ? 'Cetak Surat Lunas' : 'Belum Lunas'}
+                                        </button>
+                                    ) : (
+                                        <button type="button" onClick={() => handlePrintKartu(s)}
+                                            className="w-full py-2 min-h-[40px] rounded-lg bg-green-50 text-green-700 hover:bg-green-100 text-xs font-semibold">
+                                            <i className="fas fa-print mr-1.5" aria-hidden="true"></i>Cetak Kartu Pembayaran
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead className="bg-green-50 text-green-800">
                                 <tr>
@@ -300,7 +354,7 @@ function CetakDokumen() {
                                 <button onClick={doPrint} className="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
                                     <i className="fas fa-print mr-1"></i>Cetak
                                 </button>
-                                <button onClick={closePrintModal} className="text-gray-400 hover:text-gray-600"><i className="fas fa-times fa-lg"></i></button>
+                                <button type="button" onClick={closePrintModal} aria-label="Tutup preview cetak" className="w-11 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100"><i className="fas fa-times text-base" aria-hidden="true"></i></button>
                             </div>
                         </div>
                         <div className="p-6" ref={printRef}>

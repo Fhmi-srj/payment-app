@@ -9,6 +9,36 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+@layer base {
+    a[href],
+    button:not(:disabled),
+    select:not(:disabled),
+    summary,
+    label[for],
+    [role="button"]:not([aria-disabled="true"]) {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    [aria-disabled="true"] {
+        cursor: not-allowed;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-slide-in,
+    .animate-fade-in,
+    .page-enter,
+    .page-enter > *,
+    .modal-pop-in,
+    .modal-pop-out {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
 /* Global table cell nowrap */
 table th,
 table td {
@@ -213,7 +243,6 @@ table td {
 .produk-card {
     min-height: 110px;
     min-width: 0;
-    max-width: 200px;
 }
 
 .produk-card.month-card {

@@ -10,7 +10,7 @@ import ReactDOM from 'react-dom';
  * @param {string} [maxWidth='max-w-lg'] - Tailwind max-width class
  * @param {React.ReactNode} children - Modal content
  */
-function Modal({ isOpen, onClose, children, maxWidth = 'max-w-lg' }) {
+function Modal({ isOpen, onClose, children, maxWidth = 'max-w-lg', centered = false, dialogClassName = '' }) {
     const [visible, setVisible] = useState(false);
     const [animating, setAnimating] = useState(false);
 
@@ -33,16 +33,27 @@ function Modal({ isOpen, onClose, children, maxWidth = 'max-w-lg' }) {
         }, 250);
     }, [onClose]);
 
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') handleClose();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, handleClose]);
+
     if (!visible) return null;
 
     return ReactDOM.createPortal(
         <div
-            className={`modal-portal-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 transition-all duration-250 ${animating ? 'bg-black/50 opacity-100' : 'bg-black/0 opacity-0'}`}
+            className={`modal-portal-overlay fixed inset-0 z-[100] flex ${centered ? 'items-center p-4' : 'items-end sm:items-center p-0 sm:p-4'} justify-center transition-all duration-250 ${animating ? 'bg-black/50 opacity-100' : 'bg-black/0 opacity-0'}`}
             style={{ transitionDuration: '250ms' }}
             onClick={handleClose}
         >
             <div
-                className={`bg-white rounded-xl ${maxWidth} w-full max-h-[90vh] overflow-y-auto shadow-2xl transition-all ${animating ? 'modal-pop-in' : 'modal-pop-out'}`}
+                role="dialog"
+                aria-modal="true"
+                className={`bg-white ${centered ? 'rounded-xl' : 'rounded-t-2xl sm:rounded-xl pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-0'} ${maxWidth} w-full ${dialogClassName || 'max-h-[90dvh] overflow-y-auto'} shadow-2xl transition-all ${animating ? 'modal-pop-in' : 'modal-pop-out'}`}
                 onClick={e => e.stopPropagation()}
             >
                 {children}

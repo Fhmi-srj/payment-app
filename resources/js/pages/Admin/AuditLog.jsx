@@ -64,29 +64,29 @@ function AuditLog() {
 
             {/* Filters */}
             <div className="bg-white rounded-lg shadow p-4 mb-4">
-                <div className="flex flex-wrap gap-3 items-end">
-                    <div className="flex-1 min-w-[200px]">
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Cari</label>
-                        <input type="text" value={search} onChange={e => handleSearch(e.target.value)}
-                            placeholder="Cari deskripsi..." className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                <div className="grid grid-cols-2 md:flex md:flex-wrap gap-3 items-end">
+                    <div className="col-span-2 md:flex-1 md:min-w-[200px]">
+                        <label htmlFor="audit-search" className="block text-xs font-medium text-gray-700 mb-1">Cari</label>
+                        <input id="audit-search" type="text" value={search} onChange={e => handleSearch(e.target.value)}
+                            placeholder="Cari deskripsi..." className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] md:min-h-0 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
                     </div>
-                    <div className="w-40">
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Aksi</label>
-                        <select value={actionFilter} onChange={e => { setActionFilter(e.target.value); setPage(1); }}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <div className="col-span-2 sm:col-span-1 md:w-40">
+                        <label htmlFor="audit-aksi" className="block text-xs font-medium text-gray-700 mb-1">Aksi</label>
+                        <select id="audit-aksi" value={actionFilter} onChange={e => { setActionFilter(e.target.value); setPage(1); }}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] md:min-h-0 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
                             <option value="">Semua</option>
                             {Object.keys(ACTION_COLORS).map(a => <option key={a} value={a}>{a}</option>)}
                         </select>
                     </div>
-                    <div className="w-40">
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Dari</label>
-                        <input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); }}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                    <div className="col-span-1 md:w-40">
+                        <label htmlFor="audit-dari" className="block text-xs font-medium text-gray-700 mb-1">Dari</label>
+                        <input id="audit-dari" type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); }}
+                            className="w-full border border-gray-300 rounded-lg px-2.5 sm:px-3 py-2 min-h-[44px] md:min-h-0 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
                     </div>
-                    <div className="w-40">
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Sampai</label>
-                        <input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1); }}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                    <div className="col-span-1 md:w-40">
+                        <label htmlFor="audit-sampai" className="block text-xs font-medium text-gray-700 mb-1">Sampai</label>
+                        <input id="audit-sampai" type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1); }}
+                            className="w-full border border-gray-300 rounded-lg px-2.5 sm:px-3 py-2 min-h-[44px] md:min-h-0 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
                     </div>
                 </div>
             </div>
@@ -94,50 +94,50 @@ function AuditLog() {
             {/* Log List */}
             <div className="bg-white rounded-lg shadow overflow-hidden">
                 {loading ? (
-                    <div className="p-8 text-center text-gray-400"><i className="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+                    <div className="p-8 text-center text-gray-500 text-sm"><i className="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>Memuat...</div>
                 ) : logs.length === 0 ? (
-                    <div className="p-8 text-center text-gray-400">
-                        <i className="fas fa-clipboard-list text-3xl mb-2"></i>
+                    <div className="p-8 text-center text-gray-500">
+                        <i className="fas fa-clipboard-list text-3xl mb-2 block text-gray-300" aria-hidden="true"></i>
                         <p className="text-sm">Belum ada aktivitas tercatat</p>
                     </div>
                 ) : (
                     <div className="divide-y divide-gray-100">
                         {logs.map(log => (
-                            <div key={log.id} className="p-4 hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}>
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${ACTION_COLORS[log.action] || 'bg-gray-100 text-gray-600'}`}>
-                                            <i className={`${ACTION_ICONS[log.action] || 'fas fa-circle'} text-xs`}></i>
+                            <div key={log.id} className="p-3.5 sm:p-4 hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}>
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                    <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${ACTION_COLORS[log.action] || 'bg-gray-100 text-gray-600'}`}>
+                                            <i className={`${ACTION_ICONS[log.action] || 'fas fa-circle'} text-xs`} aria-hidden="true"></i>
                                         </div>
-                                        <div>
-                                            <div className="text-sm text-gray-800">{log.description}</div>
-                                            <div className="flex items-center gap-2 mt-0.5">
-                                                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${ACTION_COLORS[log.action] || 'bg-gray-100 text-gray-600'}`}>
+                                        <div className="min-w-0">
+                                            <div className="text-sm text-gray-800 break-words">{log.description}</div>
+                                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                                                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold ${ACTION_COLORS[log.action] || 'bg-gray-100 text-gray-600'}`}>
                                                     {log.action}
                                                 </span>
-                                                <span className="text-[10px] text-gray-400">oleh {log.user_name}</span>
+                                                <span className="text-[11px] text-gray-500">oleh {log.user_name}</span>
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <div className="text-[10px] text-gray-400">{new Date(log.created_at).toLocaleString('id-ID')}</div>
-                                        <div className="text-[9px] text-gray-300">{log.ip_address}</div>
+                                    <div className="sm:text-right pl-11 sm:pl-0 shrink-0">
+                                        <div className="text-[11px] text-gray-500">{new Date(log.created_at).toLocaleString('id-ID')}</div>
+                                        <div className="text-[11px] text-gray-500">{log.ip_address}</div>
                                     </div>
                                 </div>
 
                                 {/* Expanded Details */}
                                 {expandedId === log.id && (log.old_values || log.new_values) && (
-                                    <div className="mt-3 p-3 bg-gray-50 rounded-lg text-xs">
+                                    <div className="mt-3 p-3 bg-gray-50 rounded-lg text-xs overflow-x-auto">
                                         {log.old_values && (
                                             <div className="mb-2">
                                                 <span className="font-semibold text-red-600">Before:</span>
-                                                <pre className="text-gray-600 mt-1 whitespace-pre-wrap font-mono text-[10px]">{JSON.stringify(log.old_values, null, 2)}</pre>
+                                                <pre className="text-gray-700 mt-1 whitespace-pre-wrap break-words font-mono text-[11px]">{JSON.stringify(log.old_values, null, 2)}</pre>
                                             </div>
                                         )}
                                         {log.new_values && (
                                             <div>
-                                                <span className="font-semibold text-green-600">After:</span>
-                                                <pre className="text-gray-600 mt-1 whitespace-pre-wrap font-mono text-[10px]">{JSON.stringify(log.new_values, null, 2)}</pre>
+                                                <span className="font-semibold text-green-700">After:</span>
+                                                <pre className="text-gray-700 mt-1 whitespace-pre-wrap break-words font-mono text-[11px]">{JSON.stringify(log.new_values, null, 2)}</pre>
                                             </div>
                                         )}
                                     </div>

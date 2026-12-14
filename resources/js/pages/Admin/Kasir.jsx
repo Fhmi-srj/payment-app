@@ -332,22 +332,34 @@ function Kasir() {
 
         return (
             <div key={key}
-                className={`produk-card flex flex-col items-center border rounded-lg p-2 cursor-pointer transition-all text-center relative
-                    ${disabled ? 'bg-gray-100 border-gray-300 opacity-60' : active ? 'bg-[#dcfce7] border-[#16a34a] shadow-[0_0_0_2px_rgba(22,163,74,0.3)]' : 'bg-white border-gray-200 hover:border-green-400 hover:bg-green-50'}`}
-                onClick={() => noSantri ? toggleCard(cardKey) : !lunas && toggleCard(cardKey)}>
-                {icon && <i className={`${icon} ${active ? 'text-[#16a34a]' : 'text-gray-400'} text-lg mb-1`}></i>}
-                <span className="text-xs font-medium mb-1">{label}</span>
-                <div className={`text-xs font-semibold tagihan-amount ${noSantri ? 'text-gray-400' : lunas ? 'text-green-600' : 'text-red-600'}`}>
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-pressed={!!active}
+                aria-disabled={disabled}
+                className={`produk-card flex flex-col items-center border rounded-lg p-2.5 transition-all text-center relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500
+                    ${disabled ? 'bg-gray-100 border-gray-300 opacity-60 cursor-not-allowed' : active ? 'bg-[#dcfce7] border-[#16a34a] shadow-[0_0_0_2px_rgba(22,163,74,0.3)] cursor-pointer' : 'bg-white border-gray-200 hover:border-green-400 hover:bg-green-50 cursor-pointer'}`}
+                onClick={() => noSantri ? toggleCard(cardKey) : !lunas && toggleCard(cardKey)}
+                onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        noSantri ? toggleCard(cardKey) : !lunas && toggleCard(cardKey);
+                    }
+                }}>
+                {icon && <i className={`${icon} ${active ? 'text-[#16a34a]' : 'text-gray-500'} text-lg mb-1`} aria-hidden="true"></i>}
+                <span className="text-xs font-medium mb-1 text-gray-800">{label}</span>
+                <div className={`text-xs font-semibold tagihan-amount ${noSantri ? 'text-gray-500' : lunas ? 'text-green-600' : 'text-red-600'}`}>
                     {noSantri ? '-' : lunas ? 'LUNAS' : formatIDR(type === 'tambahan' ? tagihan : defaultNominal)}
                 </div>
                 <input type="text" inputMode="numeric"
-                    className="w-full text-center rounded px-1 py-1 bg-gray-100 border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-green-500 mt-1"
+                    aria-label={`Nominal bayar ${label}`}
+                    className="w-full text-center rounded px-1.5 py-1.5 min-h-[38px] bg-gray-100 border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-green-500 mt-1.5"
                     placeholder="Bayar" readOnly={!active}
                     value={cardValues[cardKey] || ''}
                     onClick={e => { e.stopPropagation(); if (noSantri) { Swal.fire({ title: 'Pilih Santri', text: 'Pilih nama santri terlebih dahulu.', icon: 'warning', confirmButtonColor: '#16a34a' }); } }}
+                    onKeyDown={e => e.stopPropagation()}
                     onChange={e => updateCardValue(cardKey, e.target.value)}
                 />
-                {lunas && <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[15deg] bg-[#16a34a] text-white text-[0.6rem] font-bold px-2 py-0.5 rounded">LUNAS</span>}
+                {lunas && <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[15deg] bg-[#16a34a] text-white text-[0.6rem] font-bold px-2 py-0.5 rounded pointer-events-none">LUNAS</span>}
             </div>
         );
     };
@@ -378,21 +390,33 @@ function Kasir() {
 
         return (
             <div key={cardKey}
-                className={`produk-card month-card flex flex-col items-center border rounded-lg p-2 cursor-pointer transition-all text-center relative
-                    ${disabled ? 'bg-gray-100 border-gray-300 opacity-60' : active ? 'bg-[#dcfce7] border-[#16a34a] shadow-[0_0_0_2px_rgba(22,163,74,0.3)]' : 'bg-white border-gray-200 hover:border-green-400 hover:bg-green-50'}`}
-                onClick={() => noSantri ? toggleCard(cardKey) : !monthLunas && toggleCard(cardKey)}>
-                <span className="text-xs font-medium mb-1">{bulan[monthIdx]}</span>
-                <div className={`text-xs font-semibold ${noSantri ? 'text-gray-400' : monthLunas ? 'text-green-600' : 'text-red-600'}`}>
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-pressed={!!active}
+                aria-disabled={disabled}
+                className={`produk-card month-card flex flex-col items-center border rounded-lg p-2.5 transition-all text-center relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500
+                    ${disabled ? 'bg-gray-100 border-gray-300 opacity-60 cursor-not-allowed' : active ? 'bg-[#dcfce7] border-[#16a34a] shadow-[0_0_0_2px_rgba(22,163,74,0.3)] cursor-pointer' : 'bg-white border-gray-200 hover:border-green-400 hover:bg-green-50 cursor-pointer'}`}
+                onClick={() => noSantri ? toggleCard(cardKey) : !monthLunas && toggleCard(cardKey)}
+                onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        noSantri ? toggleCard(cardKey) : !monthLunas && toggleCard(cardKey);
+                    }
+                }}>
+                <span className="text-xs font-medium mb-1 text-gray-800">{bulan[monthIdx]}</span>
+                <div className={`text-xs font-semibold ${noSantri ? 'text-gray-500' : monthLunas ? 'text-green-600' : 'text-red-600'}`}>
                     {noSantri ? '-' : monthLunas ? 'LUNAS' : formatIDR(monthSisa)}
                 </div>
                 <input type="text" inputMode="numeric"
-                    className="w-full text-center rounded px-1 py-1 bg-gray-100 border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-green-500 mt-1"
+                    aria-label={`Nominal syahriyah ${bulan[monthIdx]}`}
+                    className="w-full text-center rounded px-1.5 py-1.5 min-h-[38px] bg-gray-100 border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-green-500 mt-1.5"
                     placeholder="Bayar" readOnly={!active}
                     value={cardValues[cardKey] || ''}
                     onClick={e => { e.stopPropagation(); if (noSantri) { Swal.fire({ title: 'Pilih Santri', text: 'Pilih nama santri terlebih dahulu.', icon: 'warning', confirmButtonColor: '#16a34a' }); } }}
+                    onKeyDown={e => e.stopPropagation()}
                     onChange={e => updateCardValue(cardKey, e.target.value)}
                 />
-                {monthLunas && <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[15deg] bg-[#16a34a] text-white text-[0.6rem] font-bold px-2 py-0.5 rounded">LUNAS</span>}
+                {monthLunas && <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[15deg] bg-[#16a34a] text-white text-[0.6rem] font-bold px-2 py-0.5 rounded pointer-events-none">LUNAS</span>}
             </div>
         );
     };
@@ -409,45 +433,45 @@ function Kasir() {
         <>
 
             {/* ROW 1: Data Santri */}
-            <div className="bg-white rounded-lg shadow p-4 mb-6 relative z-10">
-                <div className="flex flex-wrap items-end gap-4">
-                    <div className="flex-1 min-w-[200px]" ref={sugRef}>
-                        <label className="block mb-1 text-sm font-medium text-gray-700">Nama Santri</label>
+            <div className="bg-white rounded-lg shadow p-4 mb-4 md:mb-6 relative z-10">
+                <div className="grid grid-cols-2 md:grid-cols-12 items-end gap-3 md:gap-4">
+                    <div className="col-span-2 md:col-span-5" ref={sugRef}>
+                        <label htmlFor="kasir-nama" className="block mb-1 text-xs sm:text-sm font-medium text-gray-700">Nama Santri</label>
                         <div className="relative">
-                            <input type="text" value={query} onChange={e => searchSantri(e.target.value)} autoComplete="off"
+                            <input id="kasir-nama" type="text" value={query} onChange={e => searchSantri(e.target.value)} autoComplete="off"
                                 ref={searchInputRef}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-green-500"
+                                className="w-full border border-gray-300 rounded-lg px-3 py-2.5 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
                                 placeholder="Ketik nama santri..." />
                             {query && (
-                                <button type="button" onClick={clearSelection} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                                    <i className="fas fa-times"></i>
+                                <button type="button" onClick={clearSelection} aria-label="Hapus pilihan santri" className="absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-gray-500 hover:text-gray-700 rounded-lg">
+                                    <i className="fas fa-times" aria-hidden="true"></i>
                                 </button>
                             )}
                             {showSuggestions && (
-                                <div className="suggestions-list absolute top-full left-0 right-0 bg-white border border-[#d1d5db] rounded-lg max-h-[200px] overflow-y-auto z-50 shadow-lg">
+                                <div className="suggestions-list absolute top-full left-0 right-0 mt-1 bg-white border border-[#d1d5db] rounded-lg max-h-[240px] overflow-y-auto z-50 shadow-lg">
                                     {suggestions.length === 0 ? (
-                                        <div className="p-3 text-gray-500 text-center">Tidak ada hasil ditemukan</div>
+                                        <div className="p-3 text-gray-500 text-center text-sm">Tidak ada hasil ditemukan</div>
                                     ) : suggestions.map(s => (
-                                        <div key={s.id} className="suggestion-item p-2 px-3 cursor-pointer border-b border-gray-100 hover:bg-[#dcfce7] last:border-b-0" onClick={() => selectSantri(s)}>
-                                            <div className="font-medium text-gray-800">{s.nama}</div>
+                                        <button key={s.id} type="button" className="suggestion-item w-full text-left p-3 cursor-pointer border-b border-gray-100 hover:bg-[#dcfce7] last:border-b-0 min-h-[44px] focus-visible:outline-none focus-visible:bg-[#dcfce7]" onClick={() => selectSantri(s)}>
+                                            <div className="font-medium text-sm text-gray-800">{s.nama}</div>
                                             <div className="text-xs text-gray-500">{s.lembaga?.nama || '-'} - Kelas {s.kelas || '-'}</div>
-                                        </div>
+                                        </button>
                                     ))}
                                 </div>
                             )}
                         </div>
                     </div>
-                    <div className="w-28">
-                        <label className="block mb-1 text-sm font-medium text-gray-700">Kelas</label>
-                        <input type="text" value={selectedSantri?.kelas || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50" />
+                    <div className="col-span-1 md:col-span-2">
+                        <label htmlFor="kasir-kelas" className="block mb-1 text-xs sm:text-sm font-medium text-gray-700">Kelas</label>
+                        <input id="kasir-kelas" type="text" value={selectedSantri?.kelas || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-gray-50 text-gray-700" />
                     </div>
-                    <div className="flex-1 min-w-[150px]">
-                        <label className="block mb-1 text-sm font-medium text-gray-700">Alamat</label>
-                        <input type="text" value={selectedSantri?.alamat || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50" />
+                    <div className="col-span-1 md:col-span-2">
+                        <label htmlFor="kasir-lembaga" className="block mb-1 text-xs sm:text-sm font-medium text-gray-700">Lembaga</label>
+                        <input id="kasir-lembaga" type="text" value={selectedSantri?.lembaga?.nama || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-gray-50 text-gray-700" />
                     </div>
-                    <div className="w-32">
-                        <label className="block mb-1 text-sm font-medium text-gray-700">Lembaga</label>
-                        <input type="text" value={selectedSantri?.lembaga?.nama || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50" />
+                    <div className="col-span-2 md:col-span-3">
+                        <label htmlFor="kasir-alamat" className="block mb-1 text-xs sm:text-sm font-medium text-gray-700">Alamat</label>
+                        <input id="kasir-alamat" type="text" value={selectedSantri?.alamat || ''} readOnly className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-gray-50 text-gray-700" />
                     </div>
                 </div>
             </div>
@@ -481,7 +505,7 @@ function Kasir() {
                         ) : (
                             <>
                                 {showSyahriyah && (
-                                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                                         {bulan.map((_, idx) => renderMonthCard('syahriyah', idx))}
                                     </div>
                                 )}
@@ -511,17 +535,17 @@ function Kasir() {
                                 <span>Total</span>
                                 <span>{formatIDR(total)}</span>
                             </div>
-                            <div className="flex justify-between text-sm items-center">
-                                <span>Metode Pembayaran</span>
-                                <select value={metode} onChange={e => setMetode(e.target.value)}
-                                    className="border border-gray-300 rounded px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                            <div className="flex justify-between text-sm items-center gap-3">
+                                <label htmlFor="kasir-metode" className="text-gray-700 font-medium">Metode Pembayaran</label>
+                                <select id="kasir-metode" value={metode} onChange={e => setMetode(e.target.value)}
+                                    className="border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
                                     <option value="Cash">Cash</option>
                                     <option value="Transfer">Transfer</option>
                                 </select>
                             </div>
                             <button type="button" onClick={submitTransaction}
-                                className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors">
-                                <i className="fas fa-check-circle mr-2"></i>Selesaikan Transaksi
+                                className="w-full py-3.5 min-h-[48px] bg-green-600 text-white rounded-lg text-sm sm:text-base font-semibold hover:bg-green-700 active:bg-green-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+                                <i className="fas fa-check-circle mr-2" aria-hidden="true"></i>Selesaikan Transaksi
                             </button>
                             {lastReceipt && (
                                 <button type="button" onClick={reprintLastReceipt}
@@ -556,10 +580,10 @@ function Kasir() {
                 </div>
             </div>
 
-            {/* Keyboard Shortcuts Hint */}
-            <button onClick={() => setShowShortcuts(!showShortcuts)} className="fixed bottom-4 right-4 w-8 h-8 bg-gray-800 text-white rounded-full text-xs font-bold shadow-lg hover:bg-gray-700 z-40" title="Keyboard Shortcuts (?)">?</button>
+            {/* Keyboard Shortcuts Hint (Desktop only) */}
+            <button type="button" onClick={() => setShowShortcuts(!showShortcuts)} aria-label="Pintasan keyboard" aria-expanded={showShortcuts} className="hidden md:flex items-center justify-center fixed bottom-4 right-4 w-9 h-9 bg-gray-800 text-white rounded-full text-xs font-bold shadow-lg hover:bg-gray-700 z-40" title="Keyboard Shortcuts (?)">?</button>
             {showShortcuts && (
-                <div className="fixed bottom-14 right-4 bg-gray-800 text-white text-xs rounded-xl shadow-2xl p-4 z-50 w-56">
+                <div className="hidden md:block fixed bottom-14 right-4 bg-gray-800 text-white text-xs rounded-xl shadow-2xl p-4 z-50 w-56">
                     <div className="font-semibold mb-2 text-sm">Keyboard Shortcuts</div>
                     <div className="space-y-1.5">
                         <div className="flex justify-between"><span>Cari santri</span><kbd className="bg-gray-700 px-1.5 py-0.5 rounded text-[10px]">Ctrl /</kbd></div>
